@@ -42,7 +42,9 @@
 	}
 
 	.list-container {
-		border-radius: 12px;
+		/* Item radius + padding, so the corners stay concentric */
+		border-radius: 20px;
+		padding: 4px;
 		overflow: hidden;
 		background-color: var(--m3c-surface-container-low);
 	}

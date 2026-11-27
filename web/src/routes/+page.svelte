@@ -89,7 +89,7 @@
 	}
 
 	.section-heading-link {
-		display: inline-flex;
+		display: flex;
 		align-items: center;
 		gap: 0.25rem;
 		margin-bottom: 0.75rem;
@@ -113,7 +113,8 @@
 	/* Trials carousel */
 	.trials-scroll {
 		display: flex;
-		gap: 1rem;
+		/* Offsets the card padding so thumbnails stay aligned with the headings */
+		margin-inline: -0.5rem;
 		overflow-x: auto;
 		padding-bottom: 0.5rem;
 		scrollbar-width: none;
@@ -128,9 +129,26 @@
 		flex-direction: column;
 		gap: 0.625rem;
 		flex-shrink: 0;
-		width: 260px;
+		box-sizing: border-box;
+		width: 276px;
+		/* Extra bottom space keeps the last text line clear of the rounded corners */
+		padding: 0.5rem 0.5rem 1rem;
+		/* Art radius + padding, so the corners stay concentric */
+		border-radius: 24px;
 		text-decoration: none;
 		color: var(--m3c-on-surface);
+		transition: background-color var(--m3-easing-fast);
+	}
+
+	@media (hover: hover) {
+		.trial-card:hover {
+			background-color: color-mix(in srgb, var(--m3c-on-surface) 8%, transparent);
+		}
+	}
+
+	.trial-card:focus-visible,
+	.trial-card:active {
+		background-color: color-mix(in srgb, var(--m3c-on-surface) 12%, transparent);
 	}
 
 	.trial-art {

@@ -4,7 +4,7 @@
   result: var(--size);
 }
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
 }
 @layer tokens {
   :root {
@@ -63,4 +63,9 @@ body {
   margin: 0;
   overflow: hidden;
   background: var(--m3c-surface-container);
+}
+
+/* Rounds the hover/focus layer of linked list items */
+.list-container a.m3-layer {
+  border-radius: var(--m3-shape-large);
 }

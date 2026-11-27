@@ -25,26 +25,22 @@
 </svelte:head>
 
 <div class="app-shell">
-	<NavigationRail collapse bind:open={railOpen}>
+	<NavigationRail collapse bind:open={railOpen} iconType="full">
 		{#snippet fab(isOpen)}
-			{#if isOpen}
-				<div class="org-panel">
-					<div class="org-initials">{currentOrg.initials}</div>
-					<div class="org-info">
-						<span class="org-name">{currentOrg.name}</span>
-						<div class="org-actions">
-							<Button variant="text" iconType="full" onclick={() => {}}>
-								<Icon icon={iconSettings} />
-							</Button>
-							<Button variant="text" iconType="full" onclick={() => {}}>
-								<Icon icon={iconSwitchAccount} />
-							</Button>
-						</div>
+			<div class="org-panel" class:open={isOpen}>
+				<div class="org-badge">{currentOrg.initials}</div>
+				<div class="org-info" inert={!isOpen}>
+					<span class="org-name">{currentOrg.name}</span>
+					<div class="org-actions">
+						<Button variant="text" iconType="full" onclick={() => {}}>
+							<Icon icon={iconSettings} />
+						</Button>
+						<Button variant="text" iconType="full" onclick={() => {}}>
+							<Icon icon={iconSwitchAccount} />
+						</Button>
 					</div>
 				</div>
-			{:else}
-				<div class="org-badge">{currentOrg.initials}</div>
-			{/if}
+			</div>
 		{/snippet}
 
 		<NavigationRailItem label="Home" icon={iconHome} active={path === '/'} href="/" />
@@ -61,7 +57,9 @@
 			href="/devices"
 		/>
 
-		<NavigationRailItem label="Account" icon={iconPerson} active={false} href="/account" />
+		<div class="rail-bottom">
+			<NavigationRailItem label="Account" icon={iconPerson} active={false} href="/account" />
+		</div>
 	</NavigationRail>
 
 	<main class="main-content">
@@ -93,17 +91,59 @@
 		display: none;
 	}
 
-	/* Org panel (rail expanded) */
+	/* Tint the rail icons to match the org panel's buttons */
+	:global(.app-shell .rail > .items .m3-container .icon > svg),
+	:global(.app-shell .rail .toggle) {
+		color: var(--m3c-primary);
+	}
+
+	/* Give the menu toggle the same 56px round hover layer as the nav items */
+	:global(.app-shell .rail .toggle) {
+		box-sizing: border-box;
+		align-self: flex-start;
+		width: 56px;
+		height: 56px;
+		margin: 0;
+		padding: 16px;
+		border-radius: var(--m3-shape-full);
+		transition: background-color var(--m3-easing);
+	}
+
+	@media (hover: hover) {
+		:global(.app-shell .rail .toggle:hover) {
+			background-color: color-mix(in srgb, var(--m3c-on-surface-variant) 8%, transparent);
+		}
+	}
+
+	:global(.app-shell .rail .toggle:focus-visible),
+	:global(.app-shell .rail .toggle:active) {
+		background-color: color-mix(in srgb, var(--m3c-on-surface-variant) 12%, transparent);
+	}
+
+	/* Pin the account item to the bottom of the rail */
+	.rail-bottom {
+		margin-top: auto;
+	}
+
+	/*
+	 * Org panel. Like the nav items, the badge stays put in both rail states (centered on the
+	 * same axis as the nav icons) and only the text fades. The fixed height keeps the items
+	 * below from shifting.
+	 */
 	.org-panel {
 		display: flex;
 		align-items: flex-start;
 		gap: 0.75rem;
-		padding-block: 0.75rem;
+		height: 5rem;
+		overflow: hidden;
 	}
 
-	.org-initials {
+	.org-badge {
 		width: 2.25rem;
 		height: 2.25rem;
+		margin-block-start: 0.5rem;
+		/* (56px collapsed slot - badge width) / 2 */
+		margin-inline-start: calc((56px - 2.25rem) / 2);
 		border-radius: 50%;
 		background-color: var(--m3c-primary-container);
 		color: var(--m3c-on-primary-container);
@@ -119,7 +159,17 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
-		min-width: 0;
+		/* Centers the name line (1.25rem) on the badge: 0.5rem + (2.25rem - 1.25rem) / 2 */
+		margin-block-start: 1rem;
+		/* Fixed width so the text doesn't reflow while the rail animates */
+		width: 7.5rem;
+		flex-shrink: 0;
+		opacity: 0;
+		transition: opacity var(--m3-easing-fast);
+	}
+
+	.org-panel.open .org-info {
+		opacity: 1;
 	}
 
 	.org-name {
@@ -134,20 +184,5 @@
 		display: flex;
 		gap: 0.125rem;
 		margin-inline-start: -0.5rem;
-	}
-
-	/* Org badge (rail collapsed) */
-	.org-badge {
-		width: 2.25rem;
-		height: 2.25rem;
-		border-radius: 50%;
-		background-color: var(--m3c-primary-container);
-		color: var(--m3c-on-primary-container);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		font-weight: 600;
-		font-size: 0.8rem;
-		margin: 0.5rem auto;
 	}
 </style>

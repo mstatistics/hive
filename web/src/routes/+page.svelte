@@ -3,7 +3,7 @@
 	import iconScience from '@ktibow/iconset-material-symbols/science';
 	import iconDevicesOther from '@ktibow/iconset-material-symbols/devices-other';
 	import iconArrowForward from '@ktibow/iconset-material-symbols/arrow-forward';
-	import { trials, experiments, devices } from '#lib/mock';
+	import { trials, experiments, devices } from '#lib/mock.ts';
 </script>
 
 <div class="page">

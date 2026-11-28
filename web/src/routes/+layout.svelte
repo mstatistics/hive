@@ -6,12 +6,13 @@
 
 	import iconHome from '@ktibow/iconset-material-symbols/home';
 	import iconScience from '@ktibow/iconset-material-symbols/science';
+	import iconMenuBook from '@ktibow/iconset-material-symbols/menu-book';
 	import iconDevicesOther from '@ktibow/iconset-material-symbols/devices-other';
 	import iconPerson from '@ktibow/iconset-material-symbols/person';
 	import iconSettings from '@ktibow/iconset-material-symbols/settings';
 	import iconSwitchAccount from '@ktibow/iconset-material-symbols/switch-account';
 	// import favicon from '$lib/assets/favicon.svg';
-	import { currentOrg } from '#lib/mock';
+	import { currentOrg } from '#lib/mock.ts';
 
 	let { children }: LayoutProps = $props();
 
@@ -32,10 +33,22 @@
 				<div class="org-info" inert={!isOpen}>
 					<span class="org-name">{currentOrg.name}</span>
 					<div class="org-actions">
-						<Button variant="text" iconType="full" onclick={() => {}}>
+						<Button
+							variant="text"
+							iconType="full"
+							title="Organization settings"
+							aria-label="Organization settings"
+							onclick={() => {}}
+						>
 							<Icon icon={iconSettings} />
 						</Button>
-						<Button variant="text" iconType="full" onclick={() => {}}>
+						<Button
+							variant="text"
+							iconType="full"
+							title="Switch organization"
+							aria-label="Switch organization"
+							onclick={() => {}}
+						>
 							<Icon icon={iconSwitchAccount} />
 						</Button>
 					</div>
@@ -43,22 +56,43 @@
 			</div>
 		{/snippet}
 
-		<NavigationRailItem label="Home" icon={iconHome} active={path === '/'} href="/" />
+		<NavigationRailItem
+			label="Home"
+			title="Home"
+			icon={iconHome}
+			active={path === '/'}
+			href="/"
+		/>
 		<NavigationRailItem
 			label="Experiments"
+			title="Experiments"
 			icon={iconScience}
 			active={path.startsWith('/experiments')}
 			href="/experiments"
 		/>
 		<NavigationRailItem
+			label="Recipes"
+			title="Recipes"
+			icon={iconMenuBook}
+			active={path.startsWith('/recipes')}
+			href="/recipes"
+		/>
+		<NavigationRailItem
 			label="Devices"
+			title="Devices"
 			icon={iconDevicesOther}
 			active={path.startsWith('/devices')}
 			href="/devices"
 		/>
 
 		<div class="rail-bottom">
-			<NavigationRailItem label="Account" icon={iconPerson} active={false} href="/account" />
+			<NavigationRailItem
+				label="Account"
+				title="Account"
+				icon={iconPerson}
+				active={false}
+				href="/account"
+			/>
 		</div>
 	</NavigationRail>
 
@@ -80,6 +114,15 @@
 		overflow-y: auto;
 		padding: 2rem 2.5rem;
 		background: var(--m3c-surface);
+	}
+
+	/*
+	 * Tighter rail edges than the m3-svelte defaults (44px top, 56px bottom). The gap under the
+	 * org panel scales with viewport height: 32px from 900px tall, 0 at 500px and below.
+	 */
+	:global(.app-shell > .m3-container > .rail.icon) {
+		padding-block: 1rem;
+		gap: clamp(0px, calc(8dvh - 40px), 32px);
 	}
 
 	/* Hide scrollbar on the navigation rail */

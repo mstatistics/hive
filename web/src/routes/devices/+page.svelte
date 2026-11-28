@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { ListItem, Icon } from 'm3-svelte';
 	import iconDevicesOther from '@ktibow/iconset-material-symbols/devices-other';
-	import { devices } from '#lib/mock';
+	import { devices } from '#lib/mock.ts';
 
 	function formatLastSeen(iso: string): string {
 		return new Date(iso).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' });

@@ -18,6 +18,9 @@ export interface Experiment {
 	id: string;
 	name: string;
 	description: string;
+	// Free text for display and search (a person, group or class). Linking it to a
+	// user account is not planned.
+	owner?: string;
 	trialCount: number;
 	lastUpdated: string;
 }
@@ -139,6 +142,7 @@ export const experiments: Experiment[] = [
 		id: 'e1',
 		name: 'Mediterranean Herbs',
 		description: 'Optimising basil and oregano growth under variable LED spectra.',
+		owner: 'Alex Rivera',
 		trialCount: 7,
 		lastUpdated: '2026-11-10'
 	},
@@ -146,6 +150,7 @@ export const experiments: Experiment[] = [
 		id: 'e2',
 		name: 'High-Yield Tomato',
 		description: 'Nutrient and CO₂ scheduling for maximum tomato fruit set.',
+		owner: 'Group 6',
 		trialCount: 3,
 		lastUpdated: '2026-11-08'
 	},
@@ -153,6 +158,7 @@ export const experiments: Experiment[] = [
 		id: 'e3',
 		name: 'Leafy Green Standard',
 		description: 'Baseline growth recipe for fast-cycling leafy greens.',
+		owner: 'Period 4 Group 5',
 		trialCount: 12,
 		lastUpdated: '2026-10-30'
 	},
@@ -167,6 +173,7 @@ export const experiments: Experiment[] = [
 		id: 'e5',
 		name: 'Fast Track Microgreens',
 		description: 'Ultra-short cycle with high blue-light ratio for density.',
+		owner: 'Period 2 Group 1',
 		trialCount: 5,
 		lastUpdated: '2026-11-05'
 	},

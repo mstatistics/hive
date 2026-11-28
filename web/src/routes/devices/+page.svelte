@@ -1,69 +1,117 @@
 <script lang="ts">
-	import { ListItem, Icon } from 'm3-svelte';
-	import iconDevicesOther from '@ktibow/iconset-material-symbols/devices-other';
+	import CreateButton from '#lib/components/CreateButton.svelte';
+	import DeviceCard from '#lib/components/DeviceCard.svelte';
+	import FormDialog from '#lib/components/FormDialog.svelte';
 	import { devices } from '#lib/mock.ts';
 
-	function formatLastSeen(iso: string): string {
-		return new Date(iso).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' });
+	// Adding a device: the user types a short-lived claim code into it. This one is only a
+	// sample until the cloud can issue real codes. No look-alike characters.
+	const codeCharacters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+	let adding = $state(false);
+	let code = $state('');
+
+	function addDevice() {
+		const group = () =>
+			Array.from(
+				{ length: 4 },
+				() => codeCharacters[Math.floor(Math.random() * codeCharacters.length)]
+			).join('');
+		code = `${group()}-${group()}`;
+		adding = true;
 	}
 </script>
 
 <div class="page">
-	<h1 class="page-title">Devices</h1>
+	<header class="page-header">
+		<h1 class="page-title">Devices</h1>
+		<CreateButton label="Add device" onclick={addDevice} />
+	</header>
 
-	<div class="list-container">
-		{#each devices as device (device.id)}
-			<ListItem
-				headline={device.name}
-				supporting="{device.model} · Last seen {formatLastSeen(device.lastSeen)}"
-				href="/devices/{device.id}"
-			>
-				{#snippet leading()}
-					<Icon icon={iconDevicesOther} />
-				{/snippet}
-				{#snippet trailing()}
-					<span class="status-pill" data-online={device.status === 'online'}>
-						{device.status === 'online' ? 'Online' : 'Offline'}
-					</span>
-				{/snippet}
-			</ListItem>
-		{/each}
-	</div>
+	{#if devices.length === 0}
+		<p class="empty">No devices yet</p>
+	{:else}
+		<ul class="grid">
+			{#each devices as device (device.id)}
+				<li>
+					<DeviceCard {device} />
+				</li>
+			{/each}
+		</ul>
+	{/if}
 </div>
+
+<FormDialog bind:open={adding} headline="Add device">
+	<p class="instructions">Enter this code on the new device. It will appear here once connected.</p>
+	<p class="code">{code}</p>
+	<p class="note">Sample code: connecting devices isn't built yet.</p>
+</FormDialog>
 
 <style>
 	.page {
 		width: 100%;
+		/* Lets the content respond to the space left beside the rail */
+		container-type: inline-size;
+	}
+
+	.page-header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		margin-bottom: 2rem;
 	}
 
 	.page-title {
 		@apply --m3-display-small;
-		margin: 0 0 2rem;
+		margin: 0;
 	}
 
-	.list-container {
-		/* Item radius + padding, so the corners stay concentric */
-		border-radius: 20px;
-		padding: 4px;
-		overflow: hidden;
-		background-color: var(--m3c-surface-container-low);
+	.empty {
+		@apply --m3-body-large;
+		color: var(--m3c-on-surface-variant);
 	}
 
-	.status-pill {
-		@apply --m3-label-medium;
-		padding: 0.2rem 0.6rem;
-		border-radius: 999px;
-		font-weight: 600;
-		white-space: nowrap;
+	.grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+		gap: 0.75rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
 	}
 
-	.status-pill[data-online='true'] {
-		background: var(--m3c-primary-container);
-		color: var(--m3c-on-primary-container);
+	.grid li {
+		min-width: 0;
 	}
 
-	.status-pill[data-online='false'] {
-		background: var(--m3c-error-container);
-		color: var(--m3c-on-error-container);
+	.instructions,
+	.code,
+	.note {
+		margin: 0;
+	}
+
+	.instructions {
+		@apply --m3-body-medium;
+		color: var(--m3c-on-surface-variant);
+	}
+
+	.code {
+		@apply --m3-headline-medium;
+		font-family: var(--m3-font-mono);
+		text-align: center;
+		user-select: all;
+	}
+
+	.note {
+		@apply --m3-body-small;
+		color: var(--m3c-on-surface-variant);
+	}
+
+	@media (width < 600px) {
+		/* Keeps the last card clear of the FAB */
+		.page {
+			padding-bottom: 5rem;
+		}
 	}
 </style>

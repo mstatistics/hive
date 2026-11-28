@@ -2,6 +2,7 @@
 	import { NavigationRail, NavigationRailItem, Button, Icon } from 'm3-svelte';
 	import { page } from '$app/state';
 	import type { LayoutProps } from './$types';
+	import '@fontsource-variable/google-sans-flex';
 	import '../app.css';
 
 	import iconHome from '@ktibow/iconset-material-symbols/home';

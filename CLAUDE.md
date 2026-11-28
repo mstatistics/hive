@@ -63,11 +63,16 @@ One specific grow run: a recipe assigned to a device with a planting date.
 
 ### Recipe
 
-A named grow plan, structured as:
+A named grow plan. It has a name, an optional description, and an optional owner (free text, the same as an
+experiment's). It is structured as:
 
 - **Stages**, defined by day ranges (day 0 is the planting date).
 - Each stage has **schedule windows** by time of day (`HH:MM`). Overnight windows wrap past midnight.
 - Each window has **setpoints**, each giving an actuator a target value.
+
+The web recipe builder is trying a different model: phases (stages) with a length in days, where each setpoint is a
+24-hour curve of points joined by straight ramps. The migrations don't match it yet, including the recipe owner. The
+schema will be updated later, so don't change the builder to fit the current one.
 
 Actuator types (light, fan, heater, etc.) come from a catalog that defines each one's unit and value range. Each
 control cycle, the daemon drives the actuators to the current setpoints, using fail-safe defaults when no window

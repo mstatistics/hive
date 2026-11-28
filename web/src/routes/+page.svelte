@@ -3,6 +3,7 @@
 	import iconScience from '@ktibow/iconset-material-symbols/science';
 	import iconDevicesOther from '@ktibow/iconset-material-symbols/devices-other';
 	import iconArrowForward from '@ktibow/iconset-material-symbols/arrow-forward';
+	import TrialCard from '#lib/components/TrialCard.svelte';
 	import { trials, experiments, devices } from '#lib/mock.ts';
 </script>
 
@@ -14,18 +15,9 @@
 		<h2 class="section-heading">Recent Trials</h2>
 		<div class="trials-scroll">
 			{#each trials.slice(0, 8) as trial (trial.id)}
-				<a class="trial-card" href="/experiments/{trial.experimentId}/trials/{trial.id}">
-					<div class="trial-art">
-						{#if trial.thumbnail}
-							<img src={trial.thumbnail} alt={trial.name} />
-						{/if}
-					</div>
-					<div class="trial-info">
-						<p class="trial-name">{trial.name}</p>
-						<p class="trial-sub">{trial.experimentName}</p>
-						<p class="trial-sub">{trial.deviceName}</p>
-					</div>
-				</a>
+				<div class="trial-slot">
+					<TrialCard {trial} showExperiment />
+				</div>
 			{/each}
 		</div>
 	</section>
@@ -40,8 +32,9 @@
 			{#each experiments.slice(0, 3) as exp (exp.id)}
 				<ListItem
 					headline={exp.name}
-					supporting="{exp.trialCount} trials · Updated {exp.lastUpdated}"
-					href="/experiments"
+					supporting="{trials.filter((t) => t.experimentId === exp.id)
+						.length} trials · Updated {exp.lastUpdated}"
+					href="/experiments/{exp.id}"
 				>
 					{#snippet leading()}
 						<Icon icon={iconScience} />
@@ -59,7 +52,7 @@
 		</a>
 		<div class="list-container">
 			{#each devices.slice(0, 3) as device (device.id)}
-				<ListItem headline={device.name} supporting={device.model} href="/devices">
+				<ListItem headline={device.name} supporting={device.model} href="/devices/{device.id}">
 					{#snippet leading()}
 						<Icon icon={iconDevicesOther} />
 					{/snippet}
@@ -113,10 +106,12 @@
 	/* Trials carousel */
 	.trials-scroll {
 		display: flex;
-		/* Offsets the card padding so thumbnails stay aligned with the headings */
-		margin-inline: -0.5rem;
+		gap: 0.75rem;
 		overflow-x: auto;
-		padding-bottom: 0.5rem;
+		/* Room for the cards' focus outline, which scrolling would clip */
+		margin: -0.3125rem;
+		padding: 0.3125rem;
+		scroll-padding-inline: 0.3125rem;
 		scrollbar-width: none;
 	}
 
@@ -124,71 +119,9 @@
 		display: none;
 	}
 
-	.trial-card {
-		display: flex;
-		flex-direction: column;
-		gap: 0.625rem;
+	.trial-slot {
 		flex-shrink: 0;
-		box-sizing: border-box;
 		width: 276px;
-		/* Extra bottom space keeps the last text line clear of the rounded corners */
-		padding: 0.5rem 0.5rem 1rem;
-		/* Art radius + padding, so the corners stay concentric */
-		border-radius: 24px;
-		text-decoration: none;
-		color: var(--m3c-on-surface);
-		transition: background-color var(--m3-easing-fast);
-	}
-
-	@media (hover: hover) {
-		.trial-card:hover {
-			background-color: color-mix(in srgb, var(--m3c-on-surface) 8%, transparent);
-		}
-	}
-
-	.trial-card:focus-visible,
-	.trial-card:active {
-		background-color: color-mix(in srgb, var(--m3c-on-surface) 12%, transparent);
-	}
-
-	.trial-art {
-		width: 260px;
-		height: 170px;
-		border-radius: 16px;
-		background: var(--m3c-surface-container-highest);
-		overflow: hidden;
-		flex-shrink: 0;
-	}
-
-	.trial-art img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-	}
-
-	.trial-info {
-		display: flex;
-		flex-direction: column;
-		gap: 0.1rem;
-		padding-inline: 0.125rem;
-	}
-
-	.trial-name {
-		@apply --m3-body-medium;
-		font-weight: 600;
-		margin: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.trial-sub {
-		@apply --m3-body-small;
-		margin: 0;
-		color: var(--m3c-on-surface-variant);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 
 	.status-dot {

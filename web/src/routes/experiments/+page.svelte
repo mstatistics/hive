@@ -69,10 +69,9 @@
 					{#if exp.total === 0}
 						No trials yet
 					{:else}
-						{#if exp.running > 0}{exp.running} running ·{/if}
-						{exp.total} total
-						{#if exp.paused > 0}
-							· <span class="attention paused">{exp.paused} paused</span>
+						{#if exp.running > 0}{exp.running} running,{/if}
+						{exp.total} total{#if exp.paused > 0},
+							<span class="attention paused">{exp.paused} paused</span>
 						{/if}
 					{/if}
 				</span>

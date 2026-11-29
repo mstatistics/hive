@@ -1,4 +1,4 @@
-import type { Trial } from './mock.ts';
+import { MOCK_NOW, type Trial } from './mock.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -29,3 +29,24 @@ export function formatAgo(from: number, now: number): string {
 }
 
 export const isCurrent = (trial: Trial) => trial.status !== 'completed';
+
+export function dayStat(trial: Trial, at: number) {
+	const day = dayNumber(trial, at);
+	return { label: 'Day', value: day < 0 ? '–' : String(day) };
+}
+
+// Timestamps are stored in UTC and shown in the viewer's time zone
+const localDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+const localDateWithYear = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' });
+const localTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+// A date with its time underneath. The year only shows when it isn't this one.
+export function timeStat(label: string, time: number | undefined) {
+	if (time === undefined) return { label, value: '–' };
+	const thisYear = new Date(time).getFullYear() === MOCK_NOW.getFullYear();
+	return {
+		label,
+		value: (thisYear ? localDate : localDateWithYear).format(time),
+		detail: localTime.format(time)
+	};
+}

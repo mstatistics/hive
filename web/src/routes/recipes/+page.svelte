@@ -50,7 +50,7 @@
 					{/if}
 				</span>
 				<span>
-					{recipe.stages} {recipe.stages === 1 ? 'phase' : 'phases'} · {recipe.days}
+					{recipe.stages} {recipe.stages === 1 ? 'phase' : 'phases'}, {recipe.days}
 					{recipe.days === 1 ? 'day' : 'days'}
 				</span>
 			{/snippet}

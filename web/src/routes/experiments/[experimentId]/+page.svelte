@@ -80,6 +80,7 @@
 	let recipe = $state('');
 	let deviceId = $state('');
 	let startDate = $state(today);
+	let startTime = $state('');
 
 	// A device runs at most one unfinished trial, in this experiment or any other
 	const deviceOptions = $derived(
@@ -96,7 +97,8 @@
 		name.trim() !== '' &&
 			recipe !== '' &&
 			deviceOptions.some((option) => option.value === deviceId && !option.disabled) &&
-			!Number.isNaN(dateStart(startDate))
+			!Number.isNaN(dateStart(startDate)) &&
+			startedAt() !== undefined
 	);
 
 	function resetForm() {
@@ -104,6 +106,13 @@
 		recipe = '';
 		deviceId = '';
 		startDate = today;
+		startTime = MOCK_NOW.toTimeString().slice(0, 5);
+	}
+
+	// The form's date and local time as a UTC timestamp
+	function startedAt(): string | undefined {
+		const time = new Date(`${startDate}T${startTime}`);
+		return Number.isNaN(time.getTime()) ? undefined : time.toISOString();
 	}
 
 	function createTrial() {
@@ -116,6 +125,7 @@
 			deviceId,
 			deviceName: devices.find((device) => device.id === deviceId)!.name,
 			startDate,
+			startedAt: startedAt()!,
 			status: 'active'
 		});
 	}
@@ -190,6 +200,13 @@
 							</p>
 						{/if}
 						<DateFieldOutlined label="Planting date" required bind:value={startDate} />
+						<TextFieldOutlined
+							label="Start time"
+							type="time"
+							required
+							bind:value={startTime}
+							enter={submit}
+						/>
 					{/snippet}
 				</CreateAction>
 			{/key}

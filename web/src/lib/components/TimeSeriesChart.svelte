@@ -2,25 +2,76 @@
 	export interface Series {
 		id: string;
 		name: string;
+		// Which of the chart's measurements this is: 0 on the left axis, 1 on the right
+		axis: number;
 		// A CSS custom property, e.g. '--series-1'
 		color: string;
 		// [x, value] pairs. A null value breaks the line.
 		data: [number, number | null][];
 	}
+
+	// The charts drawn in each group. echarts.connect would sync them, but it matches the
+	// cursor by line number, which fails when charts have different numbers of lines.
+	const groups: Record<string, ECharts[] | undefined> = {};
+
+	// Shows one chart's cursor and zoom on the others in its group
+	function link(chart: ECharts, group: string): () => void {
+		const members = (groups[group] ??= []);
+		members.push(chart);
+		const others = () => members.filter((other) => other !== chart);
+
+		// The cursor follows the time under the pointer. Touches arrive as these events too.
+		const point = ({ offsetX }: { offsetX: number }) => {
+			const time = chart.convertFromPixel({ xAxisIndex: 0 }, offsetX);
+			for (const other of others()) {
+				const x = other.convertToPixel({ xAxisIndex: 0 }, time);
+				other.dispatchAction({ type: 'showTip', x, y: other.getHeight() / 2 });
+			}
+		};
+		chart.getZr().on('mousemove', point);
+		chart.getZr().on('click', point);
+		chart.getZr().on('globalout', () => {
+			for (const other of others()) {
+				other.dispatchAction({ type: 'hideTip' });
+				// Hiding the tooltip leaves its cursor line behind
+				other.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'leave' });
+			}
+		});
+
+		chart.on('datazoom', () => {
+			const { start, end } = zoomOf(chart);
+			for (const other of others()) {
+				const current = zoomOf(other);
+				// Skipping charts already there stops them echoing back and forth
+				if (Math.abs(current.start - start) < 0.001 && Math.abs(current.end - end) < 0.001) {
+					continue;
+				}
+				other.dispatchAction({ type: 'dataZoom', start, end });
+			}
+		});
+
+		return () => members.splice(members.indexOf(chart), 1);
+	}
+
+	// The stretch of the x-axis a chart shows, in percent
+	function zoomOf(chart: ECharts): { start: number; end: number } {
+		return (chart.getOption() as { dataZoom: { start: number; end: number }[] }).dataZoom[0];
+	}
 </script>
 
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import type { ECharts, EChartsCoreOption } from 'echarts/core';
 	import { formatValue, type Metric } from '#lib/metrics.ts';
 
 	let {
-		metric,
+		measures,
 		series,
 		xMode,
 		group
 	}: {
-		metric: Metric;
+		// One measurement, or two sharing the chart with a y-axis each
+		measures: Metric[];
 		series: Series[];
 		// 'day': x is days since planting. 'date': x is a UTC timestamp.
 		xMode: 'day' | 'date';
@@ -31,6 +82,29 @@
 	let element: HTMLDivElement;
 	let probe: HTMLSpanElement;
 	let chart = $state.raw<ECharts>();
+	let library: typeof import('./echarts.ts') | undefined;
+
+	const title = $derived(measures.map((m) => m.label).join(' and '));
+	// Colour says which trial, so the line style says which axis
+	const DASH = [5, 3];
+	// Drawn after each axis title when there are two axes
+	// Box-drawing lines join up, where dashes leave gaps in this font and look dashed
+	const STYLE_KEYS = ['───', '– – –'];
+	// Below this width there's less room around the plot
+	const NARROW = 420;
+	let width = $state(0);
+	const narrow = $derived(width < NARROW);
+	// Space beside the plot. The same on both sides and for every chart, so stacked x-axes
+	// line up.
+	const sideSpace = (compact: boolean) => (compact ? 44 : 64);
+
+	// How many x-axis labels to aim for: as many as fit, so most days are numbered. ECharts
+	// picks the nearest even step, and again after zooming.
+	function xTicks(chartWidth: number): number {
+		const plotWidth = chartWidth - 2 * sideSpace(chartWidth < NARROW);
+		// Room each label needs, in pixels. Dates are longer than day numbers.
+		return Math.max(2, Math.floor(plotWidth / (xMode === 'day' ? 22 : 52)));
+	}
 	let failed = $state(false);
 	// Bumped when the color scheme changes, to redraw with the new colors
 	let scheme = $state(0);
@@ -42,6 +116,16 @@
 		minute: '2-digit'
 	});
 
+	const dayFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+	const clockFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+	// A date, or the time of day for the ticks between midnights when zoomed in
+	function formatDateTick(x: number): string {
+		const time = new Date(x);
+		const midnight = time.getHours() === 0 && time.getMinutes() === 0;
+		return (midnight ? dayFormat : clockFormat).format(time);
+	}
+
 	function formatX(x: number): string {
 		if (xMode === 'date') return timeFormat.format(x);
 		const day = Math.floor(x);
@@ -50,7 +134,9 @@
 	}
 
 	// ECharts draws on a canvas, so it needs resolved colors rather than CSS variables
-	function color(token: string): string {
+	function color(token: string, scheme = ''): string {
+		// Setting a scheme resolves the tokens for it, whatever the page is using
+		probe.style.colorScheme = scheme;
 		probe.style.color = `var(${token})`;
 		return getComputedStyle(probe).color;
 	}
@@ -71,63 +157,116 @@
 			const row = root.appendChild(document.createElement('div'));
 			row.style.cssText = 'display: flex; align-items: center; gap: 8px';
 
+			const line = series[item.seriesIndex];
+			const measure = measures[line.axis];
 			const key = row.appendChild(document.createElement('span'));
-			key.style.cssText = 'width: 12px; height: 2px';
-			key.style.background = `var(${series[item.seriesIndex].color})`;
+			key.style.cssText = 'width: 14px; border-top-width: 2px';
+			key.style.borderTopStyle = line.axis === 0 ? 'solid' : 'dashed';
+			key.style.borderTopColor = `var(${line.color})`;
 
 			const value = row.appendChild(document.createElement('strong'));
 			value.textContent =
-				item.value[1] === null ? 'No data' : formatValue(metric, item.value[1]);
+				item.value[1] === null ? 'No data' : formatValue(measure, item.value[1]);
 
 			const name = row.appendChild(document.createElement('span'));
-			name.textContent = series[item.seriesIndex].name;
+			name.textContent = measures.length > 1 ? `${line.name}, ${measure.label}` : line.name;
 		}
 		return root;
 	}
 
-	function options(): EChartsCoreOption {
-		const text = color('--m3c-on-surface-variant');
-		const grid = color('--m3c-surface-container-highest');
-		const axisLine = color('--m3c-outline-variant');
-		// The page itself sets no font; M3 type styles take it from this variable
+	function options(chartWidth: number, colorScheme = ''): EChartsCoreOption {
+		// Tighter around the plot on narrow screens
+		const compact = chartWidth < NARROW;
+		const resolve = (token: string) => color(token, colorScheme);
+		const ink = resolve('--m3c-on-surface');
+		const grid = resolve('--m3c-surface-container-highest');
+		// The page's own font, which M3 type styles take from this variable
 		const fontFamily = getComputedStyle(element).getPropertyValue('--m3-font');
-		const axisLabel = { color: text, fontFamily, fontSize: 12, hideOverlap: true };
+		const tickLabel = { color: ink, fontFamily, fontSize: compact ? 11 : 12 };
+		const title = { color: ink, fontFamily, fontSize: compact ? 12 : 13 };
+		// Ticks point into the plot, with unlabelled ones between
+		const ticks = {
+			axisLine: { show: true, onZero: false, lineStyle: { color: ink, width: 1 } },
+			axisTick: { show: true, inside: true, length: 5, lineStyle: { color: ink } },
+			minorTick: { show: true, splitNumber: 2, length: 3, lineStyle: { color: ink } },
+			splitLine: { show: false }
+		};
+		const side = sideSpace(compact);
 
 		return {
 			animation: false,
 			textStyle: { fontFamily },
-			grid: { left: 4, right: 12, top: 12, bottom: 4, containLabel: true },
+			// The border closes the frame on the sides without an axis
+			grid: {
+				show: true,
+				borderColor: ink,
+				borderWidth: 1,
+				left: side,
+				right: side,
+				top: 10,
+				bottom: 46
+			},
 			tooltip: {
 				trigger: 'axis',
 				triggerOn: 'mousemove|click',
 				confine: true,
 				formatter: tooltip,
-				backgroundColor: color('--m3c-surface-container-high'),
-				borderWidth: 0,
-				textStyle: { color: color('--m3c-on-surface'), fontFamily, fontSize: 12 },
-				axisPointer: { type: 'line', lineStyle: { color: color('--m3c-outline') } }
+				backgroundColor: resolve('--m3c-surface'),
+				borderColor: resolve('--m3c-outline'),
+				borderWidth: 1,
+				extraCssText: 'box-shadow: none; border-radius: 2px',
+				textStyle: { color: ink, fontFamily, fontSize: 12 },
+				axisPointer: { type: 'line', lineStyle: { color: resolve('--m3c-outline') } }
 			},
 			xAxis: {
+				...ticks,
 				type: xMode === 'date' ? 'time' : 'value',
-				min: 'dataMin',
-				max: 'dataMax',
+				name: xMode === 'day' ? 'Trial day' : 'Date',
+				nameLocation: 'middle',
+				nameGap: 28,
+				nameTextStyle: title,
+				// Day 0 starts at the left edge, though readings begin partway through it
+				min: xMode === 'day' ? 0 : 'dataMin',
+				max:
+					xMode === 'day' ? ({ max }: { max: number }) => Math.ceil(max) : ('dataMax' as const),
 				minInterval: xMode === 'day' ? 1 : undefined,
+				splitNumber: xTicks(chartWidth),
 				axisLabel: {
-					...axisLabel,
-					...(xMode === 'day' && { formatter: (x: number) => `Day ${Math.round(x)}` })
-				},
-				axisLine: { lineStyle: { color: axisLine } },
-				axisTick: { show: false },
-				splitLine: { show: false }
+					...tickLabel,
+					hideOverlap: true,
+					formatter:
+						xMode === 'day'
+							? // Zooming can leave part days at the ends, which go unlabelled
+								(x: number) => (Math.abs(x - Math.round(x)) < 1e-6 ? String(x) : '')
+							: (x: number) => formatDateTick(x)
+				}
 			},
-			yAxis: {
+			yAxis: measures.map((measure, index) => ({
+				...ticks,
 				type: 'value',
+				position: index === 0 ? 'left' : 'right',
+				name:
+					`${measure.label} (${measure.unit})` +
+					(measures.length > 1 ? `   ${STYLE_KEYS[index]}` : ''),
+				nameLocation: 'middle',
+				nameRotate: 90,
+				nameGap: compact ? 28 : 42,
+				nameTextStyle: title,
 				// Sensor values never sit near zero, so fit the axis to the data
 				scale: true,
 				splitNumber: 4,
-				axisLabel,
-				splitLine: { lineStyle: { color: grid } }
-			},
+				// Puts both axes' ticks at the same heights
+				alignTicks: true,
+				axisLabel: tickLabel,
+				// One set of grid lines, which both axes' ticks sit on
+				splitLine: {
+					show: index === 0,
+					// The frame is already there, and a grid line would draw over it
+					showMinLine: false,
+					showMaxLine: false,
+					lineStyle: { color: grid }
+				}
+			})),
 			// The wheel only zooms with Ctrl (which trackpad pinch sends), so the page can
 			// still be scrolled with the pointer over a chart
 			dataZoom: [
@@ -139,25 +278,42 @@
 				}
 			],
 			series: series.map((s) => {
-				const lineColor = color(s.color);
+				const lineColor = resolve(s.color);
 				return {
 					id: s.id,
 					name: s.name,
 					type: 'line',
+					yAxisIndex: s.axis,
 					data: s.data,
 					showSymbol: false,
 					connectNulls: false,
 					sampling: 'lttb',
-					lineStyle: { width: 2, color: lineColor },
+					lineStyle: { width: 1.25, color: lineColor, type: s.axis === 0 ? 'solid' : DASH },
 					itemStyle: { color: lineColor }
 				};
 			})
 		};
 	}
 
+	// A drawing of the chart for saving as an image: light, at a fixed size, showing the
+	// same zoomed stretch as on screen
+	export function toCanvas(imageWidth: number, height: number, pixelRatio: number) {
+		if (!chart || !library) return undefined;
+		const zoom = zoomOf(chart);
+		const holder = document.createElement('div');
+		const copy = library.init(holder, undefined, { width: imageWidth, height });
+		const drawn = options(imageWidth, 'light') as { dataZoom: object[] };
+		drawn.dataZoom = [{ ...drawn.dataZoom[0], start: zoom.start, end: zoom.end }];
+		copy.setOption(drawn);
+		const canvas = copy.renderToCanvas({ pixelRatio, backgroundColor: '#fff' });
+		copy.dispose();
+		return canvas;
+	}
+
 	onMount(() => {
 		let disposed = false;
 		let observer: ResizeObserver | undefined;
+		let unlink: (() => void) | undefined;
 		const media = matchMedia('(prefers-color-scheme: dark)');
 		const onSchemeChange = () => scheme++;
 		media.addEventListener('change', onSchemeChange);
@@ -172,11 +328,15 @@
 		(async () => {
 			const [echarts] = await Promise.all([import('./echarts.ts'), document.fonts.ready]);
 			if (disposed) return;
+			library = echarts;
 			const instance = echarts.init(element);
-			instance.group = group;
-			echarts.connect(group);
-			observer = new ResizeObserver(() => instance.resize());
+			unlink = link(instance, group);
+			observer = new ResizeObserver(() => {
+				width = element.clientWidth;
+				instance.resize();
+			});
 			observer.observe(element);
+			width = element.clientWidth;
 			chart = instance;
 		})().catch((error) => {
 			console.error(error);
@@ -188,6 +348,7 @@
 			element.removeEventListener('wheel', passWheel, { capture: true });
 			media.removeEventListener('change', onSchemeChange);
 			observer?.disconnect();
+			unlink?.();
 			chart?.dispose();
 		};
 	});
@@ -195,19 +356,28 @@
 	$effect(() => {
 		void scheme;
 		// Replaces everything, which also resets the zoom
-		chart?.setOption(options(), { notMerge: true });
+		// A full redraw only when the margins change, as it also resets the zoom
+		void narrow;
+		chart?.setOption(
+			options(untrack(() => width)),
+			{ notMerge: true }
+		);
+	});
+
+	// Other width changes just refit the x-axis labels
+	$effect(() => {
+		chart?.setOption({ xAxis: { splitNumber: xTicks(width) } });
 	});
 </script>
 
 <figure>
-	<figcaption>{metric.label} ({metric.unit})</figcaption>
 	{#if failed}
 		<p class="error">The chart couldn't be loaded</p>
 	{/if}
 	<div
 		class="plot"
 		role="img"
-		aria-label="{metric.label} over time for the selected trials"
+		aria-label="{title} over time for the selected trials"
 		bind:this={element}
 	></div>
 	<span class="probe" bind:this={probe}></span>
@@ -219,13 +389,8 @@
 		min-width: 0;
 	}
 
-	figcaption {
-		@apply --m3-title-small;
-		margin-bottom: 0.25rem;
-	}
-
 	.plot {
-		height: 16rem;
+		height: 18rem;
 	}
 
 	.error {

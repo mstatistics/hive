@@ -1,15 +1,46 @@
 <script lang="ts">
+	import CardDetails from '#lib/components/CardDetails.svelte';
+	import CardStats, { type Stat } from '#lib/components/CardStats.svelte';
 	import LiveConditions from '#lib/components/LiveConditions.svelte';
 	import MediaCard from '#lib/components/MediaCard.svelte';
-	import type { Trial } from '#lib/mock.ts';
-	import { dateStart, dayNumber, formatDate, formatShortDate, isCurrent } from '#lib/trials.ts';
+	import TrialStatus from '#lib/components/TrialStatus.svelte';
+	import { MOCK_NOW, devices, type Trial } from '#lib/mock.ts';
+	import { latestReading } from '#lib/mock-readings.ts';
+	import { dateStart, dayNumber, dayStat, isCurrent, timeStat } from '#lib/trials.ts';
 
-	let { trial, showExperiment = false }: { trial: Trial; showExperiment?: boolean } = $props();
+	let {
+		trial,
+		showExperiment = false,
+		showReadings = false
+	}: {
+		trial: Trial;
+		showExperiment?: boolean;
+		// Show a running trial's readings in place of its start and update times
+		showReadings?: boolean;
+	} = $props();
 
-	function completedLabel(): string {
-		const days = dayNumber(trial, dateStart(trial.endDate!));
-		return `${formatShortDate(trial.startDate)} – ${formatDate(trial.endDate!)} · ${days} days`;
-	}
+	const current = $derived(isCurrent(trial));
+	const live = $derived(current && showReadings);
+
+	const details = $derived([
+		...(showExperiment ? [{ label: 'Experiment', value: trial.experimentName }] : []),
+		{ label: 'Device', value: trial.deviceName },
+		{ label: 'Recipe', value: trial.recipeName }
+	]);
+
+	// Days, start and last update
+	const timing = $derived.by((): Stat[] => {
+		const updated = latestReading(trial)?.time;
+		const offline = devices.find((d) => d.id === trial.deviceId)!.status === 'offline';
+		const future = Date.parse(trial.startedAt) > MOCK_NOW.getTime();
+		return [
+			current
+				? dayStat(trial, MOCK_NOW.getTime())
+				: { label: 'Days', value: String(dayNumber(trial, dateStart(trial.endDate!))) },
+			timeStat(future ? 'Starts' : 'Started', Date.parse(trial.startedAt)),
+			{ ...timeStat('Updated', updated), stale: current && offline }
+		];
+	});
 </script>
 
 <MediaCard
@@ -18,14 +49,13 @@
 	placeholder="No photo yet"
 >
 	<span class="name">{trial.name}</span>
-	{#if showExperiment}
-		<span class="line">{trial.experimentName}</span>
+	{#if current}
+		<TrialStatus {trial} showAge={live} />
 	{/if}
-	<span class="line">{trial.deviceName} · {trial.recipeName}</span>
-	<!-- Conditions only mean something while the trial is running -->
-	{#if isCurrent(trial)}
+	<CardDetails items={details} />
+	{#if live}
 		<LiveConditions {trial} />
 	{:else}
-		<span class="line">{completedLabel()}</span>
+		<CardStats stats={timing} />
 	{/if}
 </MediaCard>

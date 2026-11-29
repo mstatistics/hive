@@ -54,12 +54,12 @@
 	}
 
 	const summary = $derived.by(() => {
-		if (isOff(channel.points)) return `Off · ${channel.points.length} points`;
+		if (isOff(channel.points)) return `Off, ${channel.points.length} points`;
 		const values = channel.points.map((p) => p.value);
 		const low = Math.min(...values);
 		const high = Math.max(...values);
 		const range = low === high ? formatAmount(low, type) : `${low} to ${formatAmount(high, type)}`;
-		return `${range} · ${values.length} points`;
+		return `${range}, ${values.length} points`;
 	});
 </script>
 

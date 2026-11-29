@@ -33,7 +33,8 @@ function generate(trial: Trial): Reading[] {
 	const next = random(Number(trial.id.slice(1)) * 7919 + 17);
 	const device = devices.find((d) => d.id === trial.deviceId)!;
 
-	const start = dateStart(trial.startDate);
+	// Hourly, from the first full hour after the start
+	const start = Math.ceil(Date.parse(trial.startedAt) / HOUR_MS) * HOUR_MS;
 	let end = trial.endDate ? dateStart(trial.endDate) + 23 * HOUR_MS : MOCK_NOW.getTime();
 	if (!trial.endDate && device.status === 'offline') end = Date.parse(device.lastSeen);
 

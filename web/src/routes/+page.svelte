@@ -16,7 +16,7 @@
 		<div class="trials-scroll">
 			{#each trials.slice(0, 8) as trial (trial.id)}
 				<div class="trial-slot">
-					<TrialCard {trial} showExperiment />
+					<TrialCard {trial} showExperiment showReadings />
 				</div>
 			{/each}
 		</div>
@@ -33,7 +33,7 @@
 				<ListItem
 					headline={exp.name}
 					supporting="{trials.filter((t) => t.experimentId === exp.id)
-						.length} trials · Updated {exp.lastUpdated}"
+						.length} trials, updated {exp.lastUpdated}"
 					href="/experiments/{exp.id}"
 				>
 					{#snippet leading()}

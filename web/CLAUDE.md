@@ -23,6 +23,8 @@ These apply on top of Material 3.
   attention.
 - **No repeated icons.** Don't put the same generic icon on every row, and don't add trailing arrows to clickable rows.
   Icon buttons that do something, such as each setpoint's graph button, are fine.
+- **No interpuncts.** Don't join facts with "·", anywhere. Give each its own line or a labelled stat. In a one-line
+  summary, use commas.
 - **No explanatory subtext.** Don't add lines that describe how a control or page works. Use labels, placeholders (such
   as "Off") and error messages.
 - **No cards with lists.** Don't wrap lists or table-like data in a card or tinted container.
@@ -43,8 +45,13 @@ How things are built today. Good starting points, not rules. The Experiments pag
   `CreateButton.svelte` for an add action without a form. Mark optional fields "(optional)", and disable submit until
   required fields are filled.
 - **Cards:** `TrialCard.svelte` (Home, experiment pages) and `DeviceCard.svelte` (Devices) share `MediaCard.svelte`.
-  Both show a running trial through `LiveConditions.svelte`, so a device always matches its trial. An experiment's
-  current trials end with a dashed placeholder card that opens the New trial dialog.
+  Home and device cards show a running trial's day and readings through `LiveConditions.svelte`, so a device always
+  matches its trial. Experiment cards, and completed trials, show days, start time and last update instead. An
+  experiment's current trials end with a dashed placeholder card that opens the New trial dialog.
+  - A card has its name, any attention lines (`TrialStatus.svelte`), labelled facts (`CardDetails.svelte`), then
+    called-out values (`CardStats.svelte`). Timestamps show in the viewer's time zone.
+- **Trial times:** New trial asks for a planting date, which sets day 0, and a start time. Both are entered in the
+  viewer's local time, and the start is stored as a UTC timestamp (`startedAt`). The migrations have no trials yet.
 - **Recipe builder:** a draft at `/recipes/new` (model in `src/lib/recipe.ts`). The database schema can't hold its
   curves yet, so saving only lists the recipe's summary until a reload.
   - A phase starts with temperature and four light channels (white, blue, red, far red). Fan can be added; pH is
@@ -53,6 +60,16 @@ How things are built today. Good starting points, not rules. The Experiments pag
   - `DayCurveEditor.svelte` edits a curve: tap to add a point, drag to move it, and tap the value under it to type an
     exact one. Values stay on one line, side by side when points are close.
 - **Charts:** ECharts, through `TimeSeriesChart.svelte`. Series colors are `--series-1` to `--series-8`.
+  - Graphs should look like figures in a paper, not a dashboard: a closed frame, inward ticks with minor ticks, thin
+    lines, and a titled axis on each side ("Trial day" or "Date" below). They keep horizontal grid lines and the app's
+    font. The x-axis numbers as many days as fit.
+  - A chart can hold two measurements, with a y-axis on each side. Color is the trial, solid is the left axis and
+    dashed the right, shown after each axis title.
+  - `chart-image.ts` saves the charts as one light PNG with a title and trial legend.
+  - In Compare data, the selected trial chips show the line colors and serve as the legend. Current and completed
+    trials are on separate lines. On wide screens Measurements sits beside them, and the trial chips wrap to make room.
+  - Align by, range and layout sit behind the advanced options button, in a row below. Non-default settings are listed
+    while it's closed. Two per graph is the default layout.
 - **Interaction states:** 8% on-surface layer on hover, 12% on focus and press, plus a visible focus outline.
 
 ## Navigation

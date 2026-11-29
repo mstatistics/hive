@@ -11,6 +11,8 @@ export interface Trial {
 	deviceName: string;
 	// Calendar dates (YYYY-MM-DD). Day 0 is the planting date.
 	startDate: string;
+	// When the run was started, as a UTC timestamp
+	startedAt: string;
 	// Last day of the run, set once completed
 	endDate?: string;
 	status: TrialStatus;
@@ -139,6 +141,10 @@ function trial(
 		deviceId,
 		deviceName: deviceNames[deviceId],
 		startDate,
+		// Sample start times, spread through the afternoon (UTC)
+		startedAt: new Date(
+			Date.parse(`${startDate}T14:00:00Z`) + ((Number(id.slice(1)) * 47) % 180) * 60_000
+		).toISOString(),
 		endDate,
 		status,
 		thumbnail: `https://picsum.photos/seed/${id}/520/340`

@@ -22,7 +22,7 @@
 </script>
 
 <svelte:head>
-	<title>Hive · Greenhouse</title>
+	<title>Hive Greenhouse</title>
 	<!-- <link rel="icon" href={favicon} /> -->
 </svelte:head>
 

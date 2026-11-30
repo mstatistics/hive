@@ -77,6 +77,11 @@ How things are built today. Good starting points, not rules. The Experiments pag
 A global `NavigationRail` in `src/routes/+layout.svelte`, which expands to show the organization name and actions.
 
 - Order: Home, Experiments, Recipes, Devices, with Account at the bottom.
+- Kiosk mode, for the device touchscreen, hides the organization panel, Devices and Account, and puts device Settings
+  (`/settings`, sample data) at the bottom. `?kiosk` turns it on and `?kiosk=0` off, and a cookie remembers it.
+  It's decided in `src/routes/+layout.server.ts`.
+- In dev builds only, `?frame` shows the app in an 800x480 iframe (`ScreenFrame.svelte`). The page inside is always in
+  kiosk mode, without setting the cookie.
 - Rail items and icon-only buttons have hover text. Icon-only buttons also need an accessible name (`aria-label`).
 - Recipes are managed on their own page, not shown on Home.
 

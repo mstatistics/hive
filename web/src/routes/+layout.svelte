@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { NavigationRail, NavigationRailItem, Button, Icon } from 'm3-svelte';
+	import { dev } from '$app/env';
 	import { page } from '$app/state';
 	import type { LayoutProps } from './$types';
 	import '@fontsource-variable/google-sans-flex';
@@ -13,12 +15,26 @@
 	import iconSettings from '@ktibow/iconset-material-symbols/settings';
 	import iconSwitchAccount from '@ktibow/iconset-material-symbols/switch-account';
 	// import favicon from '$lib/assets/favicon.svg';
+	import ScreenFrame from '#lib/components/ScreenFrame.svelte';
 	import { currentOrg } from '#lib/mock.ts';
 
-	let { children }: LayoutProps = $props();
+	let { data, children }: LayoutProps = $props();
 
 	let railOpen = $state(false);
 	const path = $derived(page.url.pathname);
+
+	// Dev builds only: `?frame` previews the app at the touchscreen's size. Read once, so the
+	// frame stays for as long as this page is open.
+	const framed = dev && page.url.searchParams.has('frame');
+
+	// The page inside that frame is always in kiosk mode. It can tell from the iframe it's in,
+	// which lasts through navigation and reloads, so nothing is saved. Only the browser knows
+	// this, so the normal sidebar shows briefly while the page loads.
+	let insideFrame = $state(false);
+	onMount(() => {
+		insideFrame = dev && window.frameElement?.hasAttribute('data-screen-frame') === true;
+	});
+	const kiosk = $derived(insideFrame || data.kiosk);
 </script>
 
 <svelte:head>
@@ -26,81 +42,102 @@
 	<!-- <link rel="icon" href={favicon} /> -->
 </svelte:head>
 
-<div class="app-shell">
-	<NavigationRail collapse bind:open={railOpen} iconType="full">
-		{#snippet fab(isOpen)}
-			<div class="org-panel" class:open={isOpen}>
-				<div class="org-badge">{currentOrg.initials}</div>
-				<div class="org-info" inert={!isOpen}>
-					<span class="org-name">{currentOrg.name}</span>
-					<div class="org-actions">
-						<Button
-							variant="text"
-							iconType="full"
-							title="Organization settings"
-							aria-label="Organization settings"
-							onclick={() => {}}
-						>
-							<Icon icon={iconSettings} />
-						</Button>
-						<Button
-							variant="text"
-							iconType="full"
-							title="Switch organization"
-							aria-label="Switch organization"
-							onclick={() => {}}
-						>
-							<Icon icon={iconSwitchAccount} />
-						</Button>
-					</div>
-				</div>
+{#snippet orgPanel(isOpen: boolean)}
+	<div class="org-panel" class:open={isOpen}>
+		<div class="org-badge">{currentOrg.initials}</div>
+		<div class="org-info" inert={!isOpen}>
+			<span class="org-name">{currentOrg.name}</span>
+			<div class="org-actions">
+				<Button
+					variant="text"
+					iconType="full"
+					title="Organization settings"
+					aria-label="Organization settings"
+					onclick={() => {}}
+				>
+					<Icon icon={iconSettings} />
+				</Button>
+				<Button
+					variant="text"
+					iconType="full"
+					title="Switch organization"
+					aria-label="Switch organization"
+					onclick={() => {}}
+				>
+					<Icon icon={iconSwitchAccount} />
+				</Button>
 			</div>
-		{/snippet}
-
-		<NavigationRailItem
-			label="Home"
-			title="Home"
-			icon={iconHome}
-			active={path === '/'}
-			href="/"
-		/>
-		<NavigationRailItem
-			label="Experiments"
-			title="Experiments"
-			icon={iconScience}
-			active={path.startsWith('/experiments')}
-			href="/experiments"
-		/>
-		<NavigationRailItem
-			label="Recipes"
-			title="Recipes"
-			icon={iconMenuBook}
-			active={path.startsWith('/recipes')}
-			href="/recipes"
-		/>
-		<NavigationRailItem
-			label="Devices"
-			title="Devices"
-			icon={iconDevicesOther}
-			active={path.startsWith('/devices')}
-			href="/devices"
-		/>
-
-		<div class="rail-bottom">
-			<NavigationRailItem
-				label="Account"
-				title="Account"
-				icon={iconPerson}
-				active={false}
-				href="/account"
-			/>
 		</div>
-	</NavigationRail>
+	</div>
+{/snippet}
 
-	<main class="main-content">
-		{@render children()}
-	</main>
-</div>
+{#if framed}
+	<ScreenFrame url={page.url} />
+{:else}
+	<div class="app-shell">
+		<NavigationRail
+			collapse
+			bind:open={railOpen}
+			iconType="full"
+			fab={kiosk ? undefined : orgPanel}
+		>
+			<NavigationRailItem
+				label="Home"
+				title="Home"
+				icon={iconHome}
+				active={path === '/'}
+				href="/"
+			/>
+			<NavigationRailItem
+				label="Experiments"
+				title="Experiments"
+				icon={iconScience}
+				active={path.startsWith('/experiments')}
+				href="/experiments"
+			/>
+			<NavigationRailItem
+				label="Recipes"
+				title="Recipes"
+				icon={iconMenuBook}
+				active={path.startsWith('/recipes')}
+				href="/recipes"
+			/>
+			{#if !kiosk}
+				<NavigationRailItem
+					label="Devices"
+					title="Devices"
+					icon={iconDevicesOther}
+					active={path.startsWith('/devices')}
+					href="/devices"
+				/>
+			{/if}
+
+			<div class="rail-bottom">
+				{#if kiosk}
+					<NavigationRailItem
+						label="Settings"
+						title="Device settings"
+						icon={iconSettings}
+						active={path.startsWith('/settings')}
+						href="/settings"
+					/>
+				{:else}
+					<NavigationRailItem
+						label="Account"
+						title="Account"
+						icon={iconPerson}
+						active={false}
+						href="/account"
+					/>
+				{/if}
+			</div>
+		</NavigationRail>
+
+		<main class="main-content">
+			{@render children()}
+		</main>
+	</div>
+{/if}
 
 <style>
 	.app-shell {
@@ -164,7 +201,7 @@
 		background-color: color-mix(in srgb, var(--m3c-on-surface-variant) 12%, transparent);
 	}
 
-	/* Pin the account item to the bottom of the rail */
+	/* Pin the account or settings item to the bottom of the rail */
 	.rail-bottom {
 		margin-top: auto;
 	}

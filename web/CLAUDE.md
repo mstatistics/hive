@@ -29,14 +29,14 @@ These apply on top of Material 3.
   as "Off") and error messages.
 - **No cards with lists.** Don't wrap lists or table-like data in a card or tinted container.
 
-Home still breaks these rules. Fix them when already working on that part.
+Home's device list still breaks some of these rules. Fix them when already working on that part.
 
 ### Current patterns
 
 How things are built today. Good starting points, not rules. The Experiments pages are the latest reference.
 
 - **Theme:** tokens are in `src/app.css`. Green/teal palette with automatic dark mode.
-- **Page title:** `--m3-display-small`.
+- **Page title:** `--m3-display-small`. Home shows none.
 - **Lists:** full-row links with thin dividers. Columns when wide, stacked when narrow, based on the content width so the
   open nav rail is accounted for. Use `LinkTable.svelte` (Experiments, Recipes). Its `compact` option gives one-line
   rows with the description in its own column.
@@ -44,10 +44,14 @@ How things are built today. Good starting points, not rules. The Experiments pag
   dialog is `FormDialog.svelte`, which is full-screen at that size. Use `FormDialog` directly for edit dialogs, and
   `CreateButton.svelte` for an add action without a form. Mark optional fields "(optional)", and disable submit until
   required fields are filled.
-- **Cards:** `TrialCard.svelte` (Home, experiment pages) and `DeviceCard.svelte` (Devices) share `MediaCard.svelte`.
-  Home and device cards show a running trial's day and readings through `LiveConditions.svelte`, so a device always
-  matches its trial. Experiment cards, and completed trials, show days, start time and last update instead. An
-  experiment's current trials end with a dashed placeholder card that opens the New trial dialog.
+- **Home:** recent trials, experiments, then devices. In kiosk mode, this device's current trial across the full width
+  (`ActiveTrial.svelte`, camera beside names and readings, stacked when narrow) replaces recent trials, and there's no
+  device list. Both modes use `ExperimentList.svelte`, shared with the Experiments page. "This device" is a sample,
+  `thisDevice` in `mock.ts`.
+- **Cards:** `TrialCard.svelte` (Home, experiment pages), `DeviceCard.svelte` (Devices) and `ActiveTrial.svelte` share
+  `MediaCard.svelte`. Home and device cards show a running trial's day and readings through `LiveConditions.svelte`, so
+  a device always matches its trial. Experiment cards, and completed trials, show days, start time and last update
+  instead. An experiment's current trials end with a dashed placeholder card that opens the New trial dialog.
   - A card has its name, any attention lines (`TrialStatus.svelte`), labelled facts (`CardDetails.svelte`), then
     called-out values (`CardStats.svelte`). Timestamps show in the viewer's time zone.
 - **Trial times:** New trial asks for a planting date, which sets day 0, and a start time. Both are entered in the
@@ -74,13 +78,21 @@ How things are built today. Good starting points, not rules. The Experiments pag
 
 ## Navigation
 
-A global `NavigationRail` in `src/routes/+layout.svelte`, which expands to show the organization name and actions.
+A global `NavigationRail` in `src/routes/+layout.svelte`, which expands to show the organization name and actions. Below
+840px wide, including the touchscreen, the expanded rail is modal: it covers the page, and closes on navigation, Escape or
+a tap outside it.
 
 - Order: Home, Experiments, Recipes, Devices, with Account at the bottom.
-- Kiosk mode, for the device touchscreen, hides the organization panel, Devices and Account, and puts device Settings
-  (`/settings`, sample data) at the bottom. The other items are centered vertically. `?kiosk` turns it on and `?kiosk=0` off, and a cookie remembers it.
+- **Kiosk mode is for a single device**, the one whose touchscreen it runs on. No screen may suggest that any other
+  device exists: no other devices, their trials or data, device pickers, device counts or "Device" labels.
+  - Filter trials and experiments with `src/lib/scope.ts`. An experiment shows if it has a trial on this device, or no
+    trials at all, and its counts and comparisons only cover this device.
+  - New trial runs on this device. `/devices` and experiments out of scope show as not found.
+- Kiosk mode hides the organization panel, Devices and Account, and puts device Settings (`/settings`, sample data) at
+  the bottom. The other items are centered vertically. `?kiosk` turns it on and `?kiosk=0` off, and a cookie remembers it.
   Kiosk mode must be decided in one place, `src/routes/+layout.server.ts`. The only exception is the dev-only `?frame`
-  preview below. A compile-time environment variable will replace the query parameter and cookie.
+  preview below. A compile-time environment variable will replace the query parameter and cookie. Pages and components
+  read it with `getKiosk` from `src/lib/kiosk.ts`.
 - In dev builds only, `?frame` shows the app in an 800x480 iframe (`ScreenFrame.svelte`). The page inside is always in
   kiosk mode, without setting the cookie.
 - In kiosk mode, tapping a text field opens `OnscreenKeyboard.svelte` over the whole screen, with one line at the top

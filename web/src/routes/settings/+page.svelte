@@ -1,10 +1,9 @@
 <script lang="ts">
 	import { TextFieldOutlined } from 'm3-svelte';
-	import { devices } from '#lib/mock.ts';
+	import { thisDevice } from '#lib/mock.ts';
 
-	// Settings for the device being viewed. A sample one, and edits aren't saved.
-	const device = devices[0];
-	let name = $state(device.name);
+	// Settings for this device. Edits aren't saved.
+	let name = $state(thisDevice.name);
 </script>
 
 <div class="page">
@@ -17,7 +16,7 @@
 	<dl class="details">
 		<div>
 			<dt>Model</dt>
-			<dd>{device.model}</dd>
+			<dd>{thisDevice.model}</dd>
 		</div>
 	</dl>
 </div>

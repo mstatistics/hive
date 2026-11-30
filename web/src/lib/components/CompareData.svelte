@@ -5,6 +5,7 @@
 	import iconTune from '@ktibow/iconset-material-symbols/tune';
 	import TimeSeriesChart, { type Series } from './TimeSeriesChart.svelte';
 	import { chartImage, type DrawChart } from '#lib/chart-image.ts';
+	import { getKiosk } from '#lib/kiosk.ts';
 	import { MOCK_NOW, type Trial } from '#lib/mock.ts';
 	import { readingsFor, type Reading } from '#lib/mock-readings.ts';
 	import { metrics, type MetricKey } from '#lib/metrics.ts';
@@ -12,6 +13,8 @@
 
 	// The trials of one experiment, in display order
 	let { trials, title }: { trials: Trial[]; title: string } = $props();
+
+	const kiosk = getKiosk();
 
 	const MAX_TRIALS = 8;
 	const HOUR_MS = 3_600_000;
@@ -154,7 +157,9 @@
 	}
 
 	function downloadCsv() {
-		const lines = ['trial,device,time_utc,day,metric,value'];
+		// Kiosk mode leaves the device out, as there's only this one
+		const withDevice = !kiosk.current;
+		const lines = [`trial,${withDevice ? 'device,' : ''}time_utc,day,metric,value`];
 		for (const { trial, readings } of slices) {
 			for (const reading of readings) {
 				const day = Math.floor((reading.time - dateStart(trial.startDate)) / DAY_MS);
@@ -164,7 +169,7 @@
 					lines.push(
 						[
 							csvText(trial.name),
-							csvText(trial.deviceName),
+							...(withDevice ? [csvText(trial.deviceName)] : []),
 							new Date(reading.time).toISOString(),
 							day,
 							metric.key,

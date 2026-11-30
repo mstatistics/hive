@@ -3,16 +3,24 @@
 	import { Card } from 'm3-svelte';
 
 	// A photo and details as one linked card. Fills its container. The details can use the
-	// "name" and "line" classes, plus "attention" for anything that needs a look.
+	// "name" and "line" classes, plus "attention" for anything that needs a look. A wide card
+	// puts the photo beside the details when its size container has room.
 	let {
 		href,
 		image,
 		placeholder,
+		wide = false,
 		children
-	}: { href: string; image?: string; placeholder: string; children: Snippet } = $props();
+	}: {
+		href: string;
+		image?: string;
+		placeholder: string;
+		wide?: boolean;
+		children: Snippet;
+	} = $props();
 </script>
 
-<a class="media-card" {href}>
+<a class="media-card" class:wide {href}>
 	<Card variant="filled" data-media-card>
 		<span class="art">
 			{#if image}
@@ -123,5 +131,34 @@
 	.info :global(.line.attention),
 	.info :global(.line .attention) {
 		color: var(--m3c-error);
+	}
+
+	@container (width >= 560px) {
+		.wide > :global(.m3-container) {
+			flex-direction: row;
+		}
+
+		/* The photo's shape sets the height, unless the details need more */
+		.wide .art {
+			position: relative;
+			flex: 3 1 0;
+			min-width: 0;
+		}
+
+		/* Out of flow, so a tall photo fills the space without stretching the card */
+		.wide .art img {
+			position: absolute;
+			inset: 0;
+		}
+
+		.wide .info {
+			flex: 2 1 0;
+			justify-content: center;
+			padding: 1rem 1.25rem;
+		}
+
+		.wide .info :global(.name) {
+			@apply --m3-headline-small;
+		}
 	}
 </style>

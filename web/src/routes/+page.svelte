@@ -1,80 +1,94 @@
 <script lang="ts">
 	import { ListItem, Icon } from 'm3-svelte';
-	import iconScience from '@ktibow/iconset-material-symbols/science';
 	import iconDevicesOther from '@ktibow/iconset-material-symbols/devices-other';
 	import iconArrowForward from '@ktibow/iconset-material-symbols/arrow-forward';
+	import ActiveTrial from '#lib/components/ActiveTrial.svelte';
+	import ExperimentList from '#lib/components/ExperimentList.svelte';
 	import TrialCard from '#lib/components/TrialCard.svelte';
-	import { trials, experiments, devices } from '#lib/mock.ts';
+	import { getKiosk } from '#lib/kiosk.ts';
+	import { devices, thisDevice, trials } from '#lib/mock.ts';
+	import { isCurrent } from '#lib/trials.ts';
+
+	const kiosk = getKiosk();
+
+	// For kiosk mode, which is only about this device. It runs at most one unfinished trial.
+	const activeTrial = trials.find((t) => t.deviceId === thisDevice.id && isCurrent(t));
 </script>
 
 <div class="page">
-	<h1 class="page-title">Home</h1>
+	<!-- Not shown, but screen readers still get a page heading -->
+	<h1 class="visually-hidden">Home</h1>
 
-	<!-- Trials -->
-	<section class="section">
-		<h2 class="section-heading">Recent Trials</h2>
-		<div class="trials-scroll">
-			{#each trials.slice(0, 8) as trial (trial.id)}
-				<div class="trial-slot">
-					<TrialCard {trial} showExperiment showReadings />
-				</div>
-			{/each}
-		</div>
-	</section>
+	{#if kiosk.current}
+		<section class="section" aria-label="Active trial">
+			{#if activeTrial}
+				<ActiveTrial trial={activeTrial} />
+			{:else}
+				<p class="empty">No active trial</p>
+			{/if}
+		</section>
+	{:else}
+		<!-- Trials -->
+		<section class="section">
+			<h2 class="section-heading">Recent Trials</h2>
+			<div class="trials-scroll">
+				{#each trials.slice(0, 8) as trial (trial.id)}
+					<div class="trial-slot">
+						<TrialCard {trial} showExperiment showReadings />
+					</div>
+				{/each}
+			</div>
+		</section>
+	{/if}
 
-	<!-- Experiments preview -->
 	<section class="section">
 		<a class="section-heading-link" href="/experiments">
 			<h2 class="section-heading">Experiments</h2>
-			<Icon style="margin-left: 0.25rem;" icon={iconArrowForward}/>
+			<Icon style="margin-left: 0.25rem;" icon={iconArrowForward} />
 		</a>
-		<div class="list-container">
-			{#each experiments.slice(0, 3) as exp (exp.id)}
-				<ListItem
-					headline={exp.name}
-					supporting="{trials.filter((t) => t.experimentId === exp.id)
-						.length} trials, updated {exp.lastUpdated}"
-					href="/experiments/{exp.id}"
-				>
-					{#snippet leading()}
-						<Icon icon={iconScience} />
-					{/snippet}
-				</ListItem>
-			{/each}
-		</div>
+		<ExperimentList />
 	</section>
 
-	<!-- Devices preview -->
-	<section class="section">
-		<a class="section-heading-link" href="/devices">
-			<h2 class="section-heading">Devices</h2>
-			<Icon style="margin-left: 0.25rem;" icon={iconArrowForward}/>
-		</a>
-		<div class="list-container">
-			{#each devices.slice(0, 3) as device (device.id)}
-				<ListItem headline={device.name} supporting={device.model} href="/devices/{device.id}">
-					{#snippet leading()}
-						<Icon icon={iconDevicesOther} />
-					{/snippet}
-					{#snippet trailing()}
-						<span class="status-dot" data-online={device.status === 'online'}>
-							{device.status === 'online' ? 'Online' : 'Offline'}
-						</span>
-					{/snippet}
-				</ListItem>
-			{/each}
-		</div>
-	</section>
+	{#if !kiosk.current}
+		<!-- Devices preview -->
+		<section class="section">
+			<a class="section-heading-link" href="/devices">
+				<h2 class="section-heading">Devices</h2>
+				<Icon style="margin-left: 0.25rem;" icon={iconArrowForward}/>
+			</a>
+			<div class="list-container">
+				{#each devices.slice(0, 3) as device (device.id)}
+					<ListItem headline={device.name} supporting={device.model} href="/devices/{device.id}">
+						{#snippet leading()}
+							<Icon icon={iconDevicesOther} />
+						{/snippet}
+						{#snippet trailing()}
+							<span class="status-dot" data-online={device.status === 'online'}>
+								{device.status === 'online' ? 'Online' : 'Offline'}
+							</span>
+						{/snippet}
+					</ListItem>
+				{/each}
+			</div>
+		</section>
+	{/if}
 </div>
 
 <style>
 	.page {
 		width: 100%;
+		/* Lets the content respond to the space left beside the rail */
+		container-type: inline-size;
 	}
 
-	.page-title {
-		@apply --m3-display-small;
-		margin: 0 0 2rem;
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 
 	.section {
@@ -101,6 +115,12 @@
 
 	.section-heading-link .section-heading {
 		margin-bottom: 0;
+	}
+
+	.empty {
+		@apply --m3-body-large;
+		margin: 0;
+		color: var(--m3c-on-surface-variant);
 	}
 
 	/* Trials carousel */

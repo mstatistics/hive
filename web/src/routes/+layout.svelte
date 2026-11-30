@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { NavigationRail, NavigationRailItem, Button, Icon } from 'm3-svelte';
 	import { dev } from '$app/env';
+	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { LayoutProps } from './$types';
 	import '@fontsource-variable/google-sans-flex';
@@ -17,11 +19,19 @@
 	// import favicon from '$lib/assets/favicon.svg';
 	import OnscreenKeyboard from '#lib/components/OnscreenKeyboard.svelte';
 	import ScreenFrame from '#lib/components/ScreenFrame.svelte';
+	import { setKiosk } from '#lib/kiosk.ts';
 	import { currentOrg } from '#lib/mock.ts';
 
 	let { data, children }: LayoutProps = $props();
 
 	let railOpen = $state(false);
+	// Below Material 3's expanded width, which includes the touchscreen, the open rail covers
+	// the page instead of squeezing it
+	const smallScreen = new MediaQuery('width < 840px', false);
+	const covering = $derived(smallScreen.current && railOpen);
+	afterNavigate(() => {
+		if (smallScreen.current) railOpen = false;
+	});
 	const path = $derived(page.url.pathname);
 
 	// Dev builds only: `?frame` previews the app at the touchscreen's size. Read once, so the
@@ -36,6 +46,11 @@
 		insideFrame = dev && window.frameElement?.hasAttribute('data-screen-frame') === true;
 	});
 	const kiosk = $derived(insideFrame || data.kiosk);
+	setKiosk({
+		get current() {
+			return kiosk;
+		}
+	});
 </script>
 
 <svelte:head>
@@ -79,6 +94,7 @@
 		<NavigationRail
 			collapse
 			bind:open={railOpen}
+			modal={smallScreen.current}
 			iconType="full"
 			fab={kiosk ? undefined : orgPanel}
 		>
@@ -138,7 +154,7 @@
 			</div>
 		</NavigationRail>
 
-		<main class="main-content">
+		<main class="main-content" inert={covering}>
 			{@render children()}
 		</main>
 	</div>
@@ -154,6 +170,13 @@
 		height: 100dvh;
 		overflow: hidden;
 		background: var(--m3c-surface-container);
+	}
+
+	/* Keeps the modal rail and its scrim above the page */
+	.app-shell > :global(.m3-container) {
+		position: relative;
+		z-index: 10;
+		flex-shrink: 0;
 	}
 
 	.main-content {

@@ -230,3 +230,6 @@ export const devices: Device[] = [
 	{ id: 'd5', name: 'Chamber Epsilon', model: 'GreenBox Pro 4000', status: 'online', lastSeen: '2026-11-19T11:59:10Z' },
 	{ id: 'd6', name: 'Chamber Zeta', model: 'GreenBox Lite 2000', status: 'offline', lastSeen: '2026-11-17T09:00:00Z' }
 ];
+
+// The sample device this UI is running on, for Home and device settings
+export const thisDevice = devices[0];

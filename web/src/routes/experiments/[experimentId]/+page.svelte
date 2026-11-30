@@ -15,18 +15,24 @@
 	import CreateAction from '#lib/components/CreateAction.svelte';
 	import FormDialog from '#lib/components/FormDialog.svelte';
 	import TrialCard from '#lib/components/TrialCard.svelte';
+	import { getKiosk } from '#lib/kiosk.ts';
 	import {
 		MOCK_NOW,
 		devices,
 		recipes,
+		thisDevice,
 		trials,
 		type Experiment,
 		type Trial
 	} from '#lib/mock.ts';
+	import { experimentInScope, trialsInScope } from '#lib/scope.ts';
 	import { dateStart, isCurrent } from '#lib/trials.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	const kiosk = getKiosk();
+	// Checked here rather than in load, which doesn't know about `?frame`
+	const visible = $derived(experimentInScope(data.experiment, kiosk.current));
 	// Edits made here are only kept until the page is left
 	type Details = Pick<Experiment, 'name' | 'description' | 'owner'>;
 	let edits = $state<Record<string, Details>>({});
@@ -40,7 +46,7 @@
 	const allTrials = $derived([...trials, ...created]);
 
 	const own = $derived(
-		allTrials
+		trialsInScope(allTrials, kiosk.current)
 			.filter((trial) => trial.experimentId === experiment.id)
 			.sort((a, b) => b.startDate.localeCompare(a.startDate))
 	);
@@ -93,10 +99,15 @@
 		})
 	);
 	const freeDevices = $derived(deviceOptions.filter((option) => !option.disabled).length);
+	// Kiosk mode has no device to choose: a new trial runs on this one
+	const runningHere = $derived(
+		allTrials.find((trial) => trial.deviceId === thisDevice.id && isCurrent(trial))
+	);
+	const chosenDevice = $derived(kiosk.current ? thisDevice.id : deviceId);
 	const canCreate = $derived(
 		name.trim() !== '' &&
 			recipe !== '' &&
-			deviceOptions.some((option) => option.value === deviceId && !option.disabled) &&
+			deviceOptions.some((option) => option.value === chosenDevice && !option.disabled) &&
 			!Number.isNaN(dateStart(startDate)) &&
 			startedAt() !== undefined
 	);
@@ -122,8 +133,8 @@
 			experimentId: experiment.id,
 			experimentName: experiment.name,
 			recipeName: recipe,
-			deviceId,
-			deviceName: devices.find((device) => device.id === deviceId)!.name,
+			deviceId: chosenDevice,
+			deviceName: devices.find((device) => device.id === chosenDevice)!.name,
 			startDate,
 			startedAt: startedAt()!,
 			status: 'active'
@@ -131,139 +142,154 @@
 	}
 </script>
 
-<div class="page">
-	<div class="back">
-		<Button variant="text" iconType="left" href={resolve('/experiments')}>
-			<Icon icon={iconArrowBack} />
-			Experiments
-		</Button>
-	</div>
+{#if visible}
+	<div class="page">
+		<div class="back">
+			<Button variant="text" iconType="left" href={resolve('/experiments')}>
+				<Icon icon={iconArrowBack} />
+				Experiments
+			</Button>
+		</div>
 
-	<header class="page-header">
-		<div class="heading">
-			<h1 class="page-title">{experiment.name}</h1>
-			<div class="description-row">
-				<p class="description" class:unset={!experiment.description}>
-					{experiment.description || 'No description'}
-				</p>
-				<div class="edit">
-					<Button
-						variant="text"
-						iconType="full"
-						title="Edit experiment"
-						aria-label="Edit experiment"
-						onclick={startEditing}
-					>
-						<Icon icon={iconEdit} />
-					</Button>
+		<header class="page-header">
+			<div class="heading">
+				<h1 class="page-title">{experiment.name}</h1>
+				<div class="description-row">
+					<p class="description" class:unset={!experiment.description}>
+						{experiment.description || 'No description'}
+					</p>
+					<div class="edit">
+						<Button
+							variant="text"
+							iconType="full"
+							title="Edit experiment"
+							aria-label="Edit experiment"
+							onclick={startEditing}
+						>
+							<Icon icon={iconEdit} />
+						</Button>
+					</div>
 				</div>
-			</div>
-			{#if experiment.owner}
-				<p class="owner">Owner: {experiment.owner}</p>
-			{/if}
-		</div>
-		<div class="actions">
-			{#if own.length > 0}
-				<Button variant="text" href="#compare">Compare data</Button>
-			{/if}
-			{#key experiment.id}
-				<CreateAction
-					bind:this={createAction}
-					label="New trial"
-					{canCreate}
-					onopen={resetForm}
-					oncreate={createTrial}
-				>
-					{#snippet children(submit)}
-						<TextFieldOutlined label="Name" required bind:value={name} enter={submit} />
-						<div class="select">
-							<SelectOutlined
-								label="Recipe"
-								width={menuWidth}
-								required
-								options={recipes.map((item) => ({ text: item.name, value: item.name }))}
-								bind:value={recipe}
-							/>
-						</div>
-						<div class="select">
-							<SelectOutlined
-								label="Device"
-								width={menuWidth}
-								required
-								options={deviceOptions}
-								bind:value={deviceId}
-							/>
-						</div>
-						{#if freeDevices === 0}
-							<p class="warning">
-								Every device is running a trial. Complete one to free its device.
-							</p>
-						{/if}
-						<DateFieldOutlined label="Planting date" required bind:value={startDate} />
-						<TextFieldOutlined
-							label="Start time"
-							type="time"
-							required
-							bind:value={startTime}
-							enter={submit}
-						/>
-					{/snippet}
-				</CreateAction>
-			{/key}
-		</div>
-	</header>
-
-	<FormDialog
-		bind:open={editing}
-		headline="Edit experiment"
-		confirmLabel="Save"
-		canSubmit={editName.trim() !== ''}
-		onsubmit={saveDetails}
-	>
-		{#snippet children(submit)}
-			<TextFieldOutlined label="Name" required bind:value={editName} enter={submit} />
-			<TextFieldOutlined label="Owner (optional)" bind:value={editOwner} enter={submit} />
-			<TextFieldOutlinedMultiline label="Description (optional)" bind:value={editDescription} />
-		{/snippet}
-	</FormDialog>
-
-	{#each sections as section (section.title)}
-		<section class="section">
-			<h2 class="section-heading">{section.title}</h2>
-			<ul class="grid">
-				{#each section.trials as trial (trial.id)}
-					<li>
-						<TrialCard {trial} />
-					</li>
-				{/each}
-				{#if section.canAdd}
-					<li>
-						<button type="button" class="shadow-card" onclick={() => createAction?.show()}>
-							<Icon icon={iconAdd} size={32} />
-							<span class="shadow-title">New trial</span>
-							<span class="shadow-note">
-								{#if freeDevices === 0}
-									No free devices
-								{:else}
-									{freeDevices} {freeDevices === 1 ? 'device' : 'devices'} free
-								{/if}
-							</span>
-						</button>
-					</li>
+				{#if experiment.owner}
+					<p class="owner">Owner: {experiment.owner}</p>
 				{/if}
-			</ul>
-		</section>
-	{/each}
+			</div>
+			<div class="actions">
+				{#if own.length > 0}
+					<Button variant="text" href="#compare">Compare data</Button>
+				{/if}
+				{#key experiment.id}
+					<CreateAction
+						bind:this={createAction}
+						label="New trial"
+						{canCreate}
+						onopen={resetForm}
+						oncreate={createTrial}
+					>
+						{#snippet children(submit)}
+							<TextFieldOutlined label="Name" required bind:value={name} enter={submit} />
+							<div class="select">
+								<SelectOutlined
+									label="Recipe"
+									width={menuWidth}
+									required
+									options={recipes.map((item) => ({ text: item.name, value: item.name }))}
+									bind:value={recipe}
+								/>
+							</div>
+							{#if kiosk.current}
+								{#if runningHere}
+									<p class="warning">Complete {runningHere.name} before starting another trial.</p>
+								{/if}
+							{:else}
+								<div class="select">
+									<SelectOutlined
+										label="Device"
+										width={menuWidth}
+										required
+										options={deviceOptions}
+										bind:value={deviceId}
+									/>
+								</div>
+								{#if freeDevices === 0}
+									<p class="warning">
+										Every device is running a trial. Complete one to free its device.
+									</p>
+								{/if}
+							{/if}
+							<DateFieldOutlined label="Planting date" required bind:value={startDate} />
+							<TextFieldOutlined
+								label="Start time"
+								type="time"
+								required
+								bind:value={startTime}
+								enter={submit}
+							/>
+						{/snippet}
+					</CreateAction>
+				{/key}
+			</div>
+		</header>
 
-	{#if own.length > 0}
-		<section class="section" id="compare">
-			<h2 class="section-heading">Compare data</h2>
-			{#key experiment.id}
-				<CompareData trials={own} title={experiment.name} />
-			{/key}
-		</section>
-	{/if}
-</div>
+		<FormDialog
+			bind:open={editing}
+			headline="Edit experiment"
+			confirmLabel="Save"
+			canSubmit={editName.trim() !== ''}
+			onsubmit={saveDetails}
+		>
+			{#snippet children(submit)}
+				<TextFieldOutlined label="Name" required bind:value={editName} enter={submit} />
+				<TextFieldOutlined label="Owner (optional)" bind:value={editOwner} enter={submit} />
+				<TextFieldOutlinedMultiline label="Description (optional)" bind:value={editDescription} />
+			{/snippet}
+		</FormDialog>
+
+		{#each sections as section (section.title)}
+			<section class="section">
+				<h2 class="section-heading">{section.title}</h2>
+				<ul class="grid">
+					{#each section.trials as trial (trial.id)}
+						<li>
+							<TrialCard {trial} />
+						</li>
+					{/each}
+					{#if section.canAdd}
+						<li>
+							<button type="button" class="shadow-card" onclick={() => createAction?.show()}>
+								<Icon icon={iconAdd} size={32} />
+								<span class="shadow-title">New trial</span>
+								<span class="shadow-note">
+									{#if kiosk.current}
+										{#if runningHere}
+											{runningHere.name} is still running
+										{/if}
+									{:else if freeDevices === 0}
+										No free devices
+									{:else}
+										{freeDevices} {freeDevices === 1 ? 'device' : 'devices'} free
+									{/if}
+								</span>
+							</button>
+						</li>
+					{/if}
+				</ul>
+			</section>
+		{/each}
+
+		{#if own.length > 0}
+			<section class="section" id="compare">
+				<h2 class="section-heading">Compare data</h2>
+				<!-- Its selection starts over if the trials in scope change -->
+				{#key `${experiment.id} ${kiosk.current}`}
+					<CompareData trials={own} title={experiment.name} />
+				{/key}
+			</section>
+		{/if}
+	</div>
+{:else}
+	<p>Experiment not found</p>
+{/if}
 
 <style>
 	.page {

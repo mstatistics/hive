@@ -82,6 +82,10 @@
 			iconType="full"
 			fab={kiosk ? undefined : orgPanel}
 		>
+			{#if kiosk}
+				<!-- Shares the free space with the bottom item, centering the ones between -->
+				<div class="rail-spacer"></div>
+			{/if}
 			<NavigationRailItem
 				label="Home"
 				title="Home"
@@ -207,6 +211,7 @@
 	}
 
 	/* Pin the account or settings item to the bottom of the rail */
+	.rail-spacer,
 	.rail-bottom {
 		margin-top: auto;
 	}

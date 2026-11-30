@@ -78,7 +78,7 @@ A global `NavigationRail` in `src/routes/+layout.svelte`, which expands to show 
 
 - Order: Home, Experiments, Recipes, Devices, with Account at the bottom.
 - Kiosk mode, for the device touchscreen, hides the organization panel, Devices and Account, and puts device Settings
-  (`/settings`, sample data) at the bottom. `?kiosk` turns it on and `?kiosk=0` off, and a cookie remembers it.
+  (`/settings`, sample data) at the bottom. The other items are centered vertically. `?kiosk` turns it on and `?kiosk=0` off, and a cookie remembers it.
   Kiosk mode must be decided in one place, `src/routes/+layout.server.ts`. The only exception is the dev-only `?frame`
   preview below. A compile-time environment variable will replace the query parameter and cookie.
 - In dev builds only, `?frame` shows the app in an 800x480 iframe (`ScreenFrame.svelte`). The page inside is always in

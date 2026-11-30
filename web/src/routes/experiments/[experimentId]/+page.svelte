@@ -17,36 +17,31 @@
 	import TrialCard from '#lib/components/TrialCard.svelte';
 	import { getKiosk } from '#lib/kiosk.ts';
 	import {
-		MOCK_NOW,
-		devices,
 		recipes,
-		thisDevice,
 		trials,
 		type Experiment,
 		type Trial
 	} from '#lib/mock.ts';
-	import { experimentInScope, trialsInScope } from '#lib/scope.ts';
-	import { dateStart, isCurrent } from '#lib/trials.ts';
+	import TouchExperiment from '#lib/touch/TouchExperiment.svelte';
+	import { NewTrialForm, deviceOptions as optionsFor } from '#lib/trial-form.svelte.ts';
+	import { isCurrent } from '#lib/trials.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	const kiosk = getKiosk();
-	// Checked here rather than in load, which doesn't know about `?frame`
-	const visible = $derived(experimentInScope(data.experiment, kiosk.current));
 	// Edits made here are only kept until the page is left
 	type Details = Pick<Experiment, 'name' | 'description' | 'owner'>;
 	let edits = $state<Record<string, Details>>({});
 	const experiment = $derived({ ...data.experiment, ...edits[data.experiment.id] });
 	// Keeps each dropdown menu as wide as its field
 	const menuWidth = 'anchor-size(width)';
-	const today = MOCK_NOW.toISOString().slice(0, 10);
 
 	// Trials created here are only kept until the page is left
 	let created = $state<Trial[]>([]);
 	const allTrials = $derived([...trials, ...created]);
 
 	const own = $derived(
-		trialsInScope(allTrials, kiosk.current)
+		allTrials
 			.filter((trial) => trial.experimentId === experiment.id)
 			.sort((a, b) => b.startDate.localeCompare(a.startDate))
 	);
@@ -82,67 +77,21 @@
 	}
 
 	// New trial form
-	let name = $state('');
-	let recipe = $state('');
-	let deviceId = $state('');
-	let startDate = $state(today);
-	let startTime = $state('');
-
-	// A device runs at most one unfinished trial, in this experiment or any other
-	const deviceOptions = $derived(
-		devices.map((device) => {
-			const busy = allTrials.find((trial) => trial.deviceId === device.id && isCurrent(trial));
-			let note = '';
-			if (busy) note = ` – in use by ${busy.name}`;
-			else if (device.status === 'offline') note = ' – offline';
-			return { text: device.name + note, value: device.id, disabled: busy !== undefined };
-		})
-	);
+	const form = new NewTrialForm();
+	const deviceOptions = $derived(optionsFor(allTrials));
 	const freeDevices = $derived(deviceOptions.filter((option) => !option.disabled).length);
-	// Kiosk mode has no device to choose: a new trial runs on this one
-	const runningHere = $derived(
-		allTrials.find((trial) => trial.deviceId === thisDevice.id && isCurrent(trial))
-	);
-	const chosenDevice = $derived(kiosk.current ? thisDevice.id : deviceId);
-	const canCreate = $derived(
-		name.trim() !== '' &&
-			recipe !== '' &&
-			deviceOptions.some((option) => option.value === chosenDevice && !option.disabled) &&
-			!Number.isNaN(dateStart(startDate)) &&
-			startedAt() !== undefined
-	);
-
-	function resetForm() {
-		name = '';
-		recipe = '';
-		deviceId = '';
-		startDate = today;
-		startTime = MOCK_NOW.toTimeString().slice(0, 5);
-	}
-
-	// The form's date and local time as a UTC timestamp
-	function startedAt(): string | undefined {
-		const time = new Date(`${startDate}T${startTime}`);
-		return Number.isNaN(time.getTime()) ? undefined : time.toISOString();
-	}
 
 	function createTrial() {
-		created.push({
-			id: `new-${created.length + 1}`,
-			name: name.trim(),
-			experimentId: experiment.id,
-			experimentName: experiment.name,
-			recipeName: recipe,
-			deviceId: chosenDevice,
-			deviceName: devices.find((device) => device.id === chosenDevice)!.name,
-			startDate,
-			startedAt: startedAt()!,
-			status: 'active'
-		});
+		created.push(form.build(experiment, `new-${created.length + 1}`));
 	}
 </script>
 
-{#if visible}
+{#if kiosk.current}
+	<!-- Its state starts over for another experiment -->
+	{#key data.experiment.id}
+		<TouchExperiment original={data.experiment} />
+	{/key}
+{:else}
 	<div class="page">
 		<div class="back">
 			<Button variant="text" iconType="left" href={resolve('/experiments')}>
@@ -182,47 +131,41 @@
 					<CreateAction
 						bind:this={createAction}
 						label="New trial"
-						{canCreate}
-						onopen={resetForm}
+						canCreate={form.canCreate(allTrials)}
+						onopen={() => form.reset()}
 						oncreate={createTrial}
 					>
 						{#snippet children(submit)}
-							<TextFieldOutlined label="Name" required bind:value={name} enter={submit} />
+							<TextFieldOutlined label="Name" required bind:value={form.name} enter={submit} />
 							<div class="select">
 								<SelectOutlined
 									label="Recipe"
 									width={menuWidth}
 									required
 									options={recipes.map((item) => ({ text: item.name, value: item.name }))}
-									bind:value={recipe}
+									bind:value={form.recipe}
 								/>
 							</div>
-							{#if kiosk.current}
-								{#if runningHere}
-									<p class="warning">Complete {runningHere.name} before starting another trial.</p>
-								{/if}
-							{:else}
-								<div class="select">
-									<SelectOutlined
-										label="Device"
-										width={menuWidth}
-										required
-										options={deviceOptions}
-										bind:value={deviceId}
-									/>
-								</div>
-								{#if freeDevices === 0}
-									<p class="warning">
-										Every device is running a trial. Complete one to free its device.
-									</p>
-								{/if}
+							<div class="select">
+								<SelectOutlined
+									label="Device"
+									width={menuWidth}
+									required
+									options={deviceOptions}
+									bind:value={form.deviceId}
+								/>
+							</div>
+							{#if freeDevices === 0}
+								<p class="warning">
+									Every device is running a trial. Complete one to free its device.
+								</p>
 							{/if}
-							<DateFieldOutlined label="Planting date" required bind:value={startDate} />
+							<DateFieldOutlined label="Planting date" required bind:value={form.startDate} />
 							<TextFieldOutlined
 								label="Start time"
 								type="time"
 								required
-								bind:value={startTime}
+								bind:value={form.startTime}
 								enter={submit}
 							/>
 						{/snippet}
@@ -260,11 +203,7 @@
 								<Icon icon={iconAdd} size={32} />
 								<span class="shadow-title">New trial</span>
 								<span class="shadow-note">
-									{#if kiosk.current}
-										{#if runningHere}
-											{runningHere.name} is still running
-										{/if}
-									{:else if freeDevices === 0}
+									{#if freeDevices === 0}
 										No free devices
 									{:else}
 										{freeDevices} {freeDevices === 1 ? 'device' : 'devices'} free
@@ -280,15 +219,12 @@
 		{#if own.length > 0}
 			<section class="section" id="compare">
 				<h2 class="section-heading">Compare data</h2>
-				<!-- Its selection starts over if the trials in scope change -->
-				{#key `${experiment.id} ${kiosk.current}`}
+				{#key experiment.id}
 					<CompareData trials={own} title={experiment.name} />
 				{/key}
 			</section>
 		{/if}
 	</div>
-{:else}
-	<p>Experiment not found</p>
 {/if}
 
 <style>

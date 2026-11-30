@@ -1,33 +1,10 @@
 <script lang="ts">
 	import LinkTable from '#lib/components/LinkTable.svelte';
-	import { getKiosk } from '#lib/kiosk.ts';
-	import { trials } from '#lib/mock.ts';
-	import { experimentsInScope, trialsInScope } from '#lib/scope.ts';
+	import { experimentRows, formatActivity } from '#lib/experiments.ts';
 
-	// The experiments in scope, as shown on the Experiments page and Home. It needs a size
+	// Every experiment, as shown on the Experiments page and Home. It needs a size
 	// container around it, so its columns respond to the space left beside the rail.
-
-	const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
-
-	const kiosk = getKiosk();
-
-	// Counted from the trials themselves, newest activity first
-	const rows = $derived(
-		experimentsInScope(kiosk.current)
-			.map((exp) => {
-				const own = trialsInScope(trials, kiosk.current).filter(
-					(trial) => trial.experimentId === exp.id
-				);
-				return {
-					...exp,
-					href: `/experiments/${exp.id}`,
-					total: own.length,
-					running: own.filter((trial) => trial.status === 'active').length,
-					paused: own.filter((trial) => trial.status === 'paused').length
-				};
-			})
-			.sort((a, b) => b.lastUpdated.localeCompare(a.lastUpdated))
-	);
+	const rows = experimentRows(false);
 </script>
 
 {#if rows.length === 0}
@@ -63,7 +40,7 @@
 			<span>
 				<span class="cell-label">Updated</span>
 				<time datetime={exp.lastUpdated}>
-					{dateFormat.format(new Date(exp.lastUpdated))}
+					{formatActivity(exp.lastUpdated)}
 				</time>
 			</span>
 		{/snippet}

@@ -3,14 +3,16 @@
 	import FormDialog from '#lib/components/FormDialog.svelte';
 	import {
 		DAY_MINUTES,
-		LAST_MINUTE,
+		addPoint,
 		dayLine,
 		formatAmount,
 		formatTime,
 		isOff,
+		movePoint,
 		parseTime,
 		parseValue,
 		putPoint,
+		stepValue,
 		type Channel,
 		type ChannelType,
 		type Point
@@ -21,15 +23,27 @@
 	let {
 		type,
 		channel = $bindable(),
-		references = []
+		references = [],
+		height = 220,
+		controls = true,
+		selected = $bindable(),
+		clock = formatTime,
+		hourLabel = (hour: number) => String(hour).padStart(2, '0')
 	}: {
 		type: ChannelType;
 		channel: Channel;
 		// Other curves with the same unit, drawn faintly for comparison
 		references?: { type: ChannelType; points: Point[] }[];
+		height?: number;
+		// The values under the points and their edit dialog. The touchscreen has its own.
+		controls?: boolean;
+		// The time of the selected point
+		selected?: number;
+		// How times are written, on the points and along the axis
+		clock?: (minute: number) => string;
+		hourLabel?: (hour: number) => string;
 	} = $props();
 
-	const HEIGHT = 220;
 	const TOP = 12;
 	const BOTTOM = 28;
 	const LEFT = 36;
@@ -43,7 +57,6 @@
 
 	let width = $state(600);
 	let plot = $state<HTMLDivElement>();
-	let selected = $state<number>();
 
 	// With nothing set, there's still one point: off all day
 	const points = $derived(
@@ -51,14 +64,13 @@
 	);
 
 	const plotWidth = $derived(Math.max(1, width - LEFT - RIGHT));
-	const plotHeight = HEIGHT - TOP - BOTTOM;
+	const plotHeight = $derived(height - TOP - BOTTOM);
 	const x = (minute: number) => LEFT + (minute / DAY_MINUTES) * plotWidth;
 	// The axis starts at 0, which is off
 	const y = (value: number) => TOP + (1 - value / type.max) * plotHeight;
 
 	// Fewer time labels when narrow
 	const hours = $derived(width < 420 ? [0, 6, 12, 18, 24] : [0, 3, 6, 9, 12, 15, 18, 21, 24]);
-	const levels = $derived(type.unit === '%' ? [0, 25, 50, 75, 100] : [0, 10, 20, 30, 40]);
 
 	const path = (points: Point[]) =>
 		dayLine(points)
@@ -115,20 +127,11 @@
 		};
 	}
 
-	// Keeps a value in range. Temperature can't be set between off and its minimum, and a
-	// curve can't ramp to off, so only a lone point can be 0 there.
-	function fit(value: number, lone: boolean): number {
-		if (value >= type.min) return Math.min(value, type.max);
-		return lone && value < type.min / 2 ? 0 : type.min;
-	}
-
 	// Moves a point without letting it pass its neighbors
 	function move(index: number, minute: number, value: number) {
-		const low = index > 0 ? points[index - 1].minute + 1 : 0;
-		const high = index < points.length - 1 ? points[index + 1].minute - 1 : LAST_MINUTE;
-		const point = { minute: clamp(minute, low, high), value: fit(value, points.length === 1) };
-		selected = point.minute;
-		set(points.with(index, point));
+		const moved = movePoint(points, index, minute, value, type);
+		selected = moved.point.minute;
+		set(moved.points);
 	}
 
 	// A tap on empty space adds a point. A swipe scrolls the page instead.
@@ -144,13 +147,7 @@
 		const tapped = at(event);
 		selected = tapped.minute;
 		if (points.some((p) => p.minute === tapped.minute)) return;
-		// A temperature can't ramp up from off, so the first tap sets it for the whole day
-		if (type.min > 0 && isOff(points)) {
-			const value = fit(tapped.value, true);
-			set(value === 0 ? [] : [{ minute: tapped.minute, value }]);
-		} else {
-			set(putPoint(points, { minute: tapped.minute, value: fit(tapped.value, false) }));
-		}
+		set(addPoint(points, tapped, type));
 	}
 
 	let drag: { x: number; y: number; start: Point; timeMoved: boolean; valueMoved: boolean };
@@ -184,22 +181,22 @@
 
 	function pointKey(event: KeyboardEvent, index: number) {
 		const point = points[index];
-		const arrows: Record<string, [number, number]> = {
+		const arrows: Record<string, [number, -1 | 0 | 1]> = {
 			ArrowLeft: [-TIME_STEP, 0],
 			ArrowRight: [TIME_STEP, 0],
-			ArrowUp: [0, type.step],
-			ArrowDown: [0, -type.step]
+			ArrowUp: [0, 1],
+			ArrowDown: [0, -1]
 		};
 		if (event.key in arrows) {
-			const [minutes, amount] = arrows[event.key];
-			let value = point.value + amount;
-			// Steps straight between off and a temperature's minimum
-			if (amount > 0 && point.value === 0) value = Math.max(value, type.min);
-			if (amount < 0 && point.value === type.min) value = 0;
+			const [minutes, direction] = arrows[event.key];
+			const value =
+				direction === 0
+					? point.value
+					: stepValue(point.value, direction, points.length === 1, type);
 			move(index, point.minute + minutes, value);
 		} else if (event.key === 'Delete' || event.key === 'Backspace') {
 			set(points.toSpliced(index, 1));
-		} else if (event.key === 'Enter') {
+		} else if (event.key === 'Enter' && controls) {
 			openDialog(point);
 		} else return;
 		event.preventDefault();
@@ -242,22 +239,22 @@
 	<div
 		class="plot"
 		role="presentation"
-		style:height="{HEIGHT}px"
+		style:height="{height}px"
 		bind:this={plot}
 		bind:clientWidth={width}
 		onpointerdown={plotDown}
 		onpointerup={plotUp}
 		onpointercancel={() => (press = undefined)}
 	>
-		<svg {width} height={HEIGHT} aria-hidden="true">
-			{#each levels as level (level)}
+		<svg {width} {height} aria-hidden="true">
+			{#each type.levels as level (level)}
 				<line class="grid" x1={LEFT} x2={LEFT + plotWidth} y1={y(level)} y2={y(level)} />
 				<text x={LEFT - 6} y={y(level)} text-anchor="end" dominant-baseline="middle">{level}</text>
 			{/each}
 			{#each hours as hour (hour)}
 				<line class="grid" x1={x(hour * 60)} x2={x(hour * 60)} y1={TOP} y2={TOP + plotHeight} />
-				<text x={x(hour * 60)} y={HEIGHT - 8} text-anchor="middle">
-					{String(hour).padStart(2, '0')}
+				<text x={x(hour * 60)} y={height - 8} text-anchor="middle">
+					{hourLabel(hour)}
 				</text>
 			{/each}
 			{#each references.filter((r) => !isOff(r.points)) as reference (reference.type.label)}
@@ -274,7 +271,7 @@
 				style:left="{x(point.minute)}px"
 				style:top="{y(point.value)}px"
 				style:--point-color={type.color}
-				aria-label="{type.label} point, {formatTime(point.minute)}, {formatAmount(
+				aria-label="{type.label} point, {clock(point.minute)}, {formatAmount(
 					point.value,
 					type
 				)}. Arrow keys move it, Enter edits, Delete removes."
@@ -287,22 +284,24 @@
 		{/each}
 	</div>
 
-	<ul class="values" aria-label="{type.label} points" bind:this={values}>
-		{#each labels as { point, left } (point.minute)}
-			<li style:left="{left}px" style:width="{labelWidth}px">
-				<button
-					type="button"
-					class="m3-layer"
-					class:selected={selected === point.minute}
-					title="Edit this point"
-					onclick={() => openDialog(point)}
-				>
-					<span class="time">{formatTime(point.minute)}</span>
-					<span>{formatAmount(point.value, type)}</span>
-				</button>
-			</li>
-		{/each}
-	</ul>
+	{#if controls}
+		<ul class="values" aria-label="{type.label} points" bind:this={values}>
+			{#each labels as { point, left } (point.minute)}
+				<li style:left="{left}px" style:width="{labelWidth}px">
+					<button
+						type="button"
+						class="m3-layer"
+						class:selected={selected === point.minute}
+						title="Edit this point"
+						onclick={() => openDialog(point)}
+					>
+						<span class="time">{formatTime(point.minute)}</span>
+						<span>{formatAmount(point.value, type)}</span>
+					</button>
+				</li>
+			{/each}
+		</ul>
+	{/if}
 
 	{#if references.some((reference) => !isOff(reference.points))}
 		<p class="legend">
@@ -392,9 +391,9 @@
 	/* A 44px touch target around a small dot */
 	.point {
 		position: absolute;
-		width: 44px;
-		height: 44px;
-		margin: -22px 0 0 -22px;
+		width: var(--point-target, 44px);
+		height: var(--point-target, 44px);
+		margin: calc(var(--point-target, 44px) / -2) 0 0 calc(var(--point-target, 44px) / -2);
 		padding: 0;
 		border: none;
 		background: transparent;
@@ -406,14 +405,14 @@
 	.point::after {
 		content: '';
 		position: absolute;
-		inset: 15px;
+		inset: calc((var(--point-target, 44px) - 14px) / 2);
 		border-radius: 50%;
 		background: var(--point-color);
 		box-shadow: 0 0 0 2px var(--m3c-surface);
 	}
 
 	.point.selected::after {
-		inset: 12px;
+		inset: calc((var(--point-target, 44px) - 20px) / 2);
 		box-shadow:
 			0 0 0 2px var(--m3c-surface),
 			0 0 0 4px var(--point-color);

@@ -18,7 +18,7 @@
 	// Width is relative to the other keys in the row. A key with neither is a gap.
 	type Key = { char?: string; action?: Action; width: number };
 
-	const TEXT_TYPES = ['text', 'search', 'email', 'url', 'tel', 'password', 'number', 'time'];
+	const TEXT_TYPES = ['text', 'search', 'email', 'url', 'tel', 'password', 'number'];
 	// Anything but printable ASCII
 	const NOT_ASCII = /[^\x20-\x7e]/;
 
@@ -32,10 +32,6 @@
 	let text = $state('');
 	let pad = $state<'letters' | 'symbols' | 'numbers'>('letters');
 	let shift = $state<'off' | 'once' | 'lock'>('off');
-
-	const isTime = $derived(target?.type === 'time');
-	// A time field silently empties itself if given anything but a time
-	const canFinish = $derived(!isTime || text === '' || /^([01]?\d|2[0-3]):[0-5]\d$/.test(text));
 
 	const chars = (row: string, width = 1): Key[] => [...row].map((char) => ({ char, width }));
 	const key = (action: Action, width: number): Key => ({ action, width });
@@ -55,7 +51,7 @@
 		if (pad === 'numbers') {
 			return [
 				[...chars('789'), key('backspace', 1)],
-				chars('456:'),
+				[...chars('456'), { width: 1 }],
 				chars('123.'),
 				[...chars('-0'), key('left', 1), key('right', 1)],
 				[key('cancel', 2), key('done', 2)]
@@ -110,7 +106,7 @@
 		label = field.labels?.[0]?.textContent?.trim() || field.getAttribute('aria-label') || '';
 		const mode = field.getAttribute(SAVED_MODE);
 		const numeric =
-			field.type === 'number' || field.type === 'time' || mode === 'numeric' || mode === 'decimal';
+			field.type === 'number' || mode === 'numeric' || mode === 'decimal';
 		pad = numeric ? 'numbers' : 'letters';
 		shift = 'off';
 		text = oneLine(field.value);
@@ -200,10 +196,8 @@
 	}
 
 	function finish() {
-		if (!canFinish) return;
 		const field = target!;
-		// A time needs two digits for the hour
-		const value = isTime && text !== '' ? text.padStart(5, '0') : text;
+		const value = text;
 		dialog!.close();
 		// An unedited field keeps its line breaks
 		if (value === oneLine(field.value)) return;
@@ -319,7 +313,6 @@
 								style:flex-grow={item.width}
 								aria-label={item.action ? names[item.action] : item.char === ' ' ? 'Space' : undefined}
 								aria-pressed={item.action === 'shift' ? shift !== 'off' : undefined}
-								disabled={item.action === 'done' && !canFinish}
 								onmousedown={(event) => event.preventDefault()}
 								onpointerdown={(event) => pointerDown(event, item)}
 								onclick={(event) => click(event, item)}
@@ -515,14 +508,5 @@
 	.key:focus-visible .cap {
 		outline: 3px solid var(--m3c-secondary);
 		outline-offset: -3px;
-	}
-
-	.key:disabled {
-		cursor: default;
-	}
-
-	.key:disabled .cap {
-		background: color-mix(in srgb, var(--m3c-on-surface) 10%, transparent);
-		color: color-mix(in srgb, var(--m3c-on-surface) 38%, transparent);
 	}
 </style>

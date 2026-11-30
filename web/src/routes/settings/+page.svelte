@@ -1,25 +1,33 @@
 <script lang="ts">
+	import { getKiosk } from '#lib/kiosk.ts';
+	import TouchSettings from '#lib/touch/TouchSettings.svelte';
 	import { TextFieldOutlined } from 'm3-svelte';
 	import { thisDevice } from '#lib/mock.ts';
+
+	const kiosk = getKiosk();
 
 	// Settings for this device. Edits aren't saved.
 	let name = $state(thisDevice.name);
 </script>
 
-<div class="page">
-	<h1 class="page-title">Device settings</h1>
+{#if kiosk.current}
+	<TouchSettings />
+{:else}
+	<div class="page">
+		<h1 class="page-title">Device settings</h1>
 
-	<div class="field">
-		<TextFieldOutlined label="Device name" bind:value={name} />
-	</div>
-
-	<dl class="details">
-		<div>
-			<dt>Model</dt>
-			<dd>{thisDevice.model}</dd>
+		<div class="field">
+			<TextFieldOutlined label="Device name" bind:value={name} />
 		</div>
-	</dl>
-</div>
+
+		<dl class="details">
+			<div>
+				<dt>Model</dt>
+				<dd>{thisDevice.model}</dd>
+			</div>
+		</dl>
+	</div>
+{/if}
 
 <style>
 	.page {

@@ -62,13 +62,18 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import type { ECharts, EChartsCoreOption } from 'echarts/core';
-	import { formatValue, type Metric } from '#lib/metrics.ts';
+	import { axisTitle, formatValue, type Metric } from '#lib/metrics.ts';
+	import { formatClock } from '#lib/time-format.ts';
 
 	let {
 		measures,
 		series,
 		xMode,
-		group
+		group,
+		fill = false,
+		measureColors = false,
+		hour12 = false,
+		markers = []
 	}: {
 		// One measurement, or two sharing the chart with a y-axis each
 		measures: Metric[];
@@ -77,6 +82,14 @@
 		xMode: 'day' | 'date';
 		// Charts in the same group share their cursor and zoom
 		group: string;
+		// Take the height of whatever holds it, instead of the usual one
+		fill?: boolean;
+		// Line colors say which measurement, so each axis title shows its color
+		measureColors?: boolean;
+		// Write clock times as 12-hour
+		hour12?: boolean;
+		// Moments to mark across the graph, such as a recipe change, at x-axis positions
+		markers?: { x: number; label: string }[];
 	} = $props();
 
 	let element: HTMLDivElement;
@@ -109,15 +122,24 @@
 	// Bumped when the color scheme changes, to redraw with the new colors
 	let scheme = $state(0);
 
-	const timeFormat = new Intl.DateTimeFormat('en-GB', {
-		day: 'numeric',
-		month: 'short',
-		hour: '2-digit',
-		minute: '2-digit'
-	});
+	const timeFormat = $derived(
+		new Intl.DateTimeFormat('en-GB', {
+			day: 'numeric',
+			month: 'short',
+			hour: hour12 ? 'numeric' : '2-digit',
+			minute: '2-digit',
+			hourCycle: hour12 ? 'h12' : 'h23'
+		})
+	);
 
 	const dayFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
-	const clockFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+	const clockFormat = $derived(
+		new Intl.DateTimeFormat('en-GB', {
+			hour: hour12 ? 'numeric' : '2-digit',
+			minute: '2-digit',
+			hourCycle: hour12 ? 'h12' : 'h23'
+		})
+	);
 
 	// A date, or the time of day for the ticks between midnights when zoomed in
 	function formatDateTick(x: number): string {
@@ -130,7 +152,7 @@
 		if (xMode === 'date') return timeFormat.format(x);
 		const day = Math.floor(x);
 		const hour = Math.round((x - day) * 24);
-		return `Day ${day}, ${String(hour).padStart(2, '0')}:00 UTC`;
+		return `Day ${day}, ${formatClock(hour * 60, hour12)} UTC`;
 	}
 
 	// ECharts draws on a canvas, so it needs resolved colors rather than CSS variables
@@ -245,13 +267,23 @@
 				...ticks,
 				type: 'value',
 				position: index === 0 ? 'left' : 'right',
+				// With measurement colors, the line key is drawn in the line's color
 				name:
-					`${measure.label} (${measure.unit})` +
-					(measures.length > 1 ? `   ${STYLE_KEYS[index]}` : ''),
+					axisTitle(measure) +
+					(measureColors
+						? `   {key|${STYLE_KEYS[measures.length > 1 ? index : 0]}}`
+						: measures.length > 1
+							? `   ${STYLE_KEYS[index]}`
+							: ''),
 				nameLocation: 'middle',
 				nameRotate: 90,
 				nameGap: compact ? 28 : 42,
-				nameTextStyle: title,
+				nameTextStyle: measureColors
+					? {
+							...title,
+							rich: { key: { ...title, color: resolve(measure.color), fontWeight: 'bold' } }
+						}
+					: title,
 				// Sensor values never sit near zero, so fit the axis to the data
 				scale: true,
 				splitNumber: 4,
@@ -277,9 +309,27 @@
 					preventDefaultMouseMove: false
 				}
 			],
-			series: series.map((s) => {
+			series: series.map((s, index) => {
 				const lineColor = resolve(s.color);
 				return {
+					// Drawn once, with the first line
+					markLine:
+						index === 0 && markers.length > 0
+							? {
+									silent: true,
+									symbol: 'none',
+									lineStyle: { color: ink, width: 1.5, type: 'dotted' },
+									// A backing keeps the label readable over the lines
+									label: {
+										...tickLabel,
+										position: 'insideEndTop',
+										formatter: '{b}',
+										backgroundColor: resolve('--m3c-surface'),
+										padding: [2, 4]
+									},
+									data: markers.map((marker) => ({ name: marker.label, xAxis: marker.x }))
+								}
+							: undefined,
 					id: s.id,
 					name: s.name,
 					type: 'line',
@@ -293,6 +343,15 @@
 				};
 			})
 		};
+	}
+
+	// Narrows or widens the stretch shown, around its middle. Below 1 zooms in.
+	export function zoomBy(factor: number) {
+		if (!chart) return;
+		const { start, end } = zoomOf(chart);
+		const span = Math.min(100, Math.max(2, (end - start) * factor));
+		const from = Math.min(100 - span, Math.max(0, (start + end - span) / 2));
+		chart.dispatchAction({ type: 'dataZoom', start: from, end: from + span });
 	}
 
 	// A drawing of the chart for saving as an image: light, at a fixed size, showing the
@@ -370,7 +429,7 @@
 	});
 </script>
 
-<figure>
+<figure class:fill>
 	{#if failed}
 		<p class="error">The chart couldn't be loaded</p>
 	{/if}
@@ -390,7 +449,12 @@
 	}
 
 	.plot {
-		height: var(--chart-height, 18rem);
+		height: 18rem;
+	}
+
+	.fill,
+	.fill .plot {
+		height: 100%;
 	}
 
 	.error {

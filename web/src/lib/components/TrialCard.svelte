@@ -4,7 +4,6 @@
 	import LiveConditions from '#lib/components/LiveConditions.svelte';
 	import MediaCard from '#lib/components/MediaCard.svelte';
 	import TrialStatus from '#lib/components/TrialStatus.svelte';
-	import { getKiosk } from '#lib/kiosk.ts';
 	import { MOCK_NOW, devices, type Trial } from '#lib/mock.ts';
 	import { latestReading } from '#lib/mock-readings.ts';
 	import { dateStart, dayNumber, dayStat, isCurrent, timeStat } from '#lib/trials.ts';
@@ -20,13 +19,12 @@
 		showReadings?: boolean;
 	} = $props();
 
-	const kiosk = getKiosk();
 	const current = $derived(isCurrent(trial));
 	const live = $derived(current && showReadings);
 
 	const details = $derived([
 		...(showExperiment ? [{ label: 'Experiment', value: trial.experimentName }] : []),
-		...(kiosk.current ? [] : [{ label: 'Device', value: trial.deviceName }]),
+		{ label: 'Device', value: trial.deviceName },
 		{ label: 'Recipe', value: trial.recipeName }
 	]);
 

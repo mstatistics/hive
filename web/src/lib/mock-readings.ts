@@ -1,15 +1,11 @@
 import { MOCK_NOW, devices, trials, type Trial } from './mock.ts';
+import { metrics, type MetricKey } from './metrics.ts';
 import { dateStart } from './trials.ts';
 
 const HOUR_MS = 3_600_000;
 
 // Hourly values. Hours with missing data hold null, so charts can break the line.
-export interface Reading {
-	time: number;
-	c_temp: number | null;
-	RH: number | null;
-	co2: number | null;
-}
+export type Reading = { time: number } & Record<MetricKey, number | null>;
 
 // Hours of missing data, to show how gaps look
 const outages: Record<string, [string, string]> = {
@@ -37,6 +33,8 @@ function generate(trial: Trial): Reading[] {
 	const start = Math.ceil(Date.parse(trial.startedAt) / HOUR_MS) * HOUR_MS;
 	let end = trial.endDate ? dateStart(trial.endDate) + 23 * HOUR_MS : MOCK_NOW.getTime();
 	if (!trial.endDate && device.status === 'offline') end = Date.parse(device.lastSeen);
+	// A trial ended today has nothing past now
+	end = Math.min(end, MOCK_NOW.getTime());
 
 	const base = { c_temp: 20 + next() * 4, RH: 50 + next() * 15, co2: 700 + next() * 200 };
 	const outage = outages[trial.id]?.map((time) => Date.parse(time));
@@ -72,5 +70,7 @@ export function readingsFor(trial: Trial): Reading[] {
 }
 
 export function latestReading(trial: Trial): Reading | undefined {
-	return readingsFor(trial).findLast((reading) => reading.c_temp !== null);
+	return readingsFor(trial).findLast((reading) =>
+		metrics.some((metric) => reading[metric.key] !== null)
+	);
 }

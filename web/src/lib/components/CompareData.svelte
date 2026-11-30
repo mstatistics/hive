@@ -4,218 +4,55 @@
 	import iconDownload from '@ktibow/iconset-material-symbols/download';
 	import iconSave from '@ktibow/iconset-material-symbols/save';
 	import iconTune from '@ktibow/iconset-material-symbols/tune';
-	import FormDialog from './FormDialog.svelte';
-	import TimeSeriesChart, { type Series } from './TimeSeriesChart.svelte';
-	import { chartImage, type DrawChart } from '#lib/chart-image.ts';
-	import { getKiosk } from '#lib/kiosk.ts';
-	import { MOCK_NOW, type Trial } from '#lib/mock.ts';
-	import { readingsFor, type Reading } from '#lib/mock-readings.ts';
-	import { metrics, type MetricKey } from '#lib/metrics.ts';
-	import { dateStart, isCurrent } from '#lib/trials.ts';
+	import TimeSeriesChart from './TimeSeriesChart.svelte';
+	import {
+		Compare,
+		MAX_TRIALS,
+		alignments,
+		downloadFile,
+		fileName,
+		ranges
+	} from '#lib/compare.svelte.ts';
+	import type { Trial } from '#lib/mock.ts';
+	import { metrics } from '#lib/metrics.ts';
 
 	// The trials of one experiment, in display order. A single trial's page passes just that
-	// one, which leaves nothing to pick.
+	// one, which leaves nothing to pick. The touchscreen has its own graph screen.
 	let {
 		trials,
 		title,
 		single = false
 	}: { trials: Trial[]; title: string; single?: boolean } = $props();
 
-	const kiosk = getKiosk();
-
-	const MAX_TRIALS = 8;
-	const HOUR_MS = 3_600_000;
-	const DAY_MS = 24 * HOUR_MS;
 	const id = $props.id();
-
-	const alignments = [
-		{ value: 'day', label: 'Trial day' },
-		{ value: 'date', label: 'Date' }
-	] as const;
-
-	// "label" stands alone; "short" goes on a chip under "Show first" or "Show last"
-	const ranges = {
-		day: [
-			{ value: 'all', label: 'All', short: 'All' },
-			{ value: '7', label: 'First 7 days', short: '7 days' },
-			{ value: '14', label: 'First 14 days', short: '14 days' },
-			{ value: '30', label: 'First 30 days', short: '30 days' }
-		],
-		date: [
-			{ value: 'all', label: 'All', short: 'All' },
-			{ value: '1', label: 'Last 24 h', short: '24 h' },
-			{ value: '7', label: 'Last 7 days', short: '7 days' },
-			{ value: '30', label: 'Last 30 days', short: '30 days' }
-		]
-	};
-
-	// Selected trial ID -> color slot. A trial keeps its slot while others are toggled.
-	function initialSelection(): Record<string, number> {
-		const current = trials.filter(isCurrent);
-		const initial = (current.length > 0 ? current : trials).slice(0, MAX_TRIALS);
-		return Object.fromEntries(initial.map((trial, index) => [trial.id, index + 1]));
-	}
-
-	let selection = $state(initialSelection());
-	let shownMetrics = $state<MetricKey[]>(['c_temp', 'RH']);
-	let xMode = $state<'day' | 'date'>('day');
-	// Whether measurements share charts in pairs, each with its own y-axis
-	let paired = $state(true);
+	const view = new Compare(() => trials);
 	let advanced = $state(false);
-	let dayRange = $state('all');
-	let dateRange = $state('all');
-	// Bumped to redraw the charts, which resets their zoom
-	let zoomReset = $state(0);
 
-	// Running trials and finished ones get their own lines of chips
-	const trialGroups = $derived(
-		[
-			{ label: 'Current trials', trials: trials.filter(isCurrent) },
-			{ label: 'Completed trials', trials: trials.filter((trial) => !isCurrent(trial)) }
-		].filter((group) => group.trials.length > 0)
-	);
-
-	const selected = $derived(trials.filter((trial) => trial.id in selection));
-	const full = $derived(selected.length >= MAX_TRIALS);
-	const visibleMetrics = $derived(metrics.filter((metric) => shownMetrics.includes(metric.key)));
-	const range = $derived(xMode === 'day' ? dayRange : dateRange);
-
-	const rangeLabel = $derived(ranges[xMode].find((option) => option.value === range)!.label);
+	const canPair = $derived(view.visibleMetrics.length > 1);
 
 	// Advanced settings that aren't the default, so closing them doesn't hide their effect
 	const changed = $derived(
 		[
-			xMode === 'date' ? 'Aligned by date' : '',
-			range === 'all' ? '' : rangeLabel,
-			paired ? '' : 'Separate graphs'
+			view.xMode === 'date' ? 'Aligned by date' : '',
+			view.range === 'all' ? '' : view.rangeLabel,
+			view.paired ? '' : 'Separate graphs'
 		]
 			.filter(Boolean)
 			.join(', ')
 	);
 
-	function toggleTrial(trialId: string) {
-		if (trialId in selection) {
-			delete selection[trialId];
-		} else if (!full) {
-			const used = Object.values(selection);
-			let slot = 1;
-			while (used.includes(slot)) slot++;
-			selection[trialId] = slot;
-		}
-	}
-
-	function toggleMetric(key: MetricKey) {
-		shownMetrics = shownMetrics.includes(key)
-			? shownMetrics.filter((shown) => shown !== key)
-			: [...shownMetrics, key];
-	}
-
-	// The readings inside the chosen range
-	function inRange(trial: Trial): Reading[] {
-		const readings = readingsFor(trial);
-		if (range === 'all') return readings;
-		const days = Number(range);
-		if (xMode === 'day') {
-			const end = dateStart(trial.startDate) + days * DAY_MS;
-			return readings.filter((reading) => reading.time < end);
-		}
-		const start = MOCK_NOW.getTime() - days * DAY_MS;
-		return readings.filter((reading) => reading.time >= start);
-	}
-
-	const slices = $derived(selected.map((trial) => ({ trial, readings: inRange(trial) })));
-	const hasData = $derived(slices.some((slice) => slice.readings.length > 0));
-	// Whether any graph is showing, which can then be saved or have its zoom reset
-	const hasGraph = $derived(visibleMetrics.length > 0 && hasData);
-	// Save offers its choices in a full-screen dialog on the touchscreen, and in a menu
-	// anywhere else
-	let saving = $state(false);
 	let menu = $state<HTMLDivElement>();
 	const saveChoices = [
 		{ label: 'Download graph', run: () => downloadImage() },
-		{ label: 'Download CSV', run: () => downloadCsv() }
+		{
+			label: 'Download CSV',
+			run: () => downloadFile(view.csv(true), fileName(title, 'csv'))
+		}
 	];
 
 	function choose(run: () => void) {
-		saving = false;
 		menu?.hidePopover();
 		run();
-	}
-
-	const canPair = $derived(visibleMetrics.length > 1);
-
-	const charts = $derived.by(() => {
-		void zoomReset;
-		const size = paired ? 2 : 1;
-		const groups = [];
-		for (let i = 0; i < visibleMetrics.length; i += size) {
-			groups.push(visibleMetrics.slice(i, i + size));
-		}
-		return groups.map((measures) => ({
-			key: measures.map((metric) => metric.key).join('+'),
-			measures,
-			series: slices.flatMap(({ trial, readings }) =>
-				measures.map(
-					(metric, axis): Series => ({
-						id: `${trial.id}-${metric.key}`,
-						name: trial.name,
-						axis,
-						color: `--series-${selection[trial.id]}`,
-						data: readings.map((reading) => [
-							xMode === 'day'
-								? (reading.time - dateStart(trial.startDate)) / DAY_MS
-								: reading.time,
-							reading[metric.key]
-						])
-					})
-				)
-			)
-		}));
-	});
-
-	// Quotes a CSV field. Text starting like a formula is prefixed so spreadsheets don't run it.
-	function csvText(value: string): string {
-		const safe = /^[=+\-@]/.test(value) ? `'${value}` : value;
-		return `"${safe.replaceAll('"', '""')}"`;
-	}
-
-	function downloadCsv() {
-		// Kiosk mode leaves the device out, as there's only this one
-		const withDevice = !kiosk.current;
-		const lines = [`trial,${withDevice ? 'device,' : ''}time_utc,day,metric,value`];
-		for (const { trial, readings } of slices) {
-			for (const reading of readings) {
-				const day = Math.floor((reading.time - dateStart(trial.startDate)) / DAY_MS);
-				for (const metric of visibleMetrics) {
-					const value = reading[metric.key];
-					if (value === null) continue;
-					lines.push(
-						[
-							csvText(trial.name),
-							...(withDevice ? [csvText(trial.deviceName)] : []),
-							new Date(reading.time).toISOString(),
-							day,
-							metric.key,
-							value.toFixed(2)
-						].join(',')
-					);
-				}
-			}
-		}
-		save(new Blob([lines.join('\n') + '\n'], { type: 'text/csv' }), 'csv');
-	}
-
-	// Where a finished image or CSV file goes
-	function save(file: Blob, extension: string) {
-		// The touchscreen will save to a flash drive, which isn't built yet. Until then its
-		// buttons do nothing.
-		if (kiosk.current) return;
-		const url = URL.createObjectURL(file);
-		const link = document.createElement('a');
-		link.href = url;
-		link.download = `${title.replace(/[^\p{L}\p{N}]+/gu, '-')}.${extension}`;
-		link.click();
-		URL.revokeObjectURL(url);
 	}
 
 	// Chart components by key, for drawing them into an image
@@ -223,28 +60,14 @@
 	let container = $state<HTMLDivElement>();
 	let imageFailed = $state(false);
 
-	// A trial's color as drawn on a white background
-	function lightColor(slot: number): string {
-		const probe = container!.appendChild(document.createElement('span'));
-		probe.style.cssText = `color-scheme: light; color: var(--series-${slot}); display: none`;
-		const color = getComputedStyle(probe).color;
-		probe.remove();
-		return color;
-	}
-
 	async function downloadImage() {
-		const image = await chartImage(
+		const image = await view.image(
 			title,
-			selected.map((trial) => ({ name: trial.name, color: lightColor(selection[trial.id]) })),
-			charts.map(
-				(chart): DrawChart =>
-					(width, height, ratio) =>
-						drawn[chart.key]?.toCanvas(width, height, ratio)
-			),
-			getComputedStyle(container!).getPropertyValue('--m3-font')
+			(key) => (width, height, ratio) => drawn[key]?.toCanvas(width, height, ratio),
+			container!
 		);
 		imageFailed = !image;
-		if (image) save(image, 'png');
+		if (image) downloadFile(image, fileName(title, 'png'));
 	}
 </script>
 
@@ -254,21 +77,21 @@
 			<div class="filter trials" role="group" aria-labelledby="{id}-trials">
 				<span class="filter-label" id="{id}-trials">Trials</span>
 				<div class="trial-groups">
-					{#each trialGroups as group (group.label)}
+					{#each view.trialGroups as group (group.label)}
 						<div class="chips" role="group" aria-label={group.label}>
 							{#each group.trials as trial (trial.id)}
-								{@const on = trial.id in selection}
+								{@const on = trial.id in view.selection}
 								<!-- A selected chip shows its line color, which makes the chips the legend -->
 								<Chip
 									variant="general"
 									selected={on}
 									aria-pressed={on}
-									disabled={!on && full}
-									onclick={() => toggleTrial(trial.id)}
+									disabled={!on && view.full}
+									onclick={() => view.toggleTrial(trial.id)}
 								>
 									<span class="trial-chip">
 										{#if on}
-											<span class="key" style:background="var(--series-{selection[trial.id]})"></span>
+											<span class="key" style:background="var(--series-{view.selection[trial.id]})"></span>
 										{/if}
 										{trial.name}
 									</span>
@@ -277,7 +100,7 @@
 						</div>
 					{/each}
 				</div>
-				{#if full && trials.length > MAX_TRIALS}
+				{#if view.full && trials.length > MAX_TRIALS}
 					<p class="hint">
 						Up to {MAX_TRIALS} trials can be compared at once. Deselect one to add another.
 					</p>
@@ -291,13 +114,13 @@
 					<span class="filter-label" id="{id}-metrics">Measurements</span>
 					<div class="chips">
 						{#each metrics as metric (metric.key)}
-							{@const on = shownMetrics.includes(metric.key)}
+							{@const on = view.shownMetrics.includes(metric.key)}
 							<Chip
 								variant="general"
 								selected={on}
 								icon={on ? iconCheck : undefined}
 								aria-pressed={on}
-								onclick={() => toggleMetric(metric.key)}
+								onclick={() => view.toggleMetric(metric.key)}
 							>
 								{metric.label}
 							</Chip>
@@ -305,7 +128,7 @@
 					</div>
 				</div>
 				<div class="tools">
-					<Button variant="text" disabled={!hasGraph} onclick={() => zoomReset++}>
+					<Button variant="text" disabled={!view.hasGraph} onclick={() => view.zoomReset++}>
 						Reset zoom
 					</Button>
 					<!-- The menu is placed against this -->
@@ -315,34 +138,29 @@
 							iconType="full"
 							title="Save"
 							aria-label="Save"
-							aria-haspopup={kiosk.current ? 'dialog' : 'true'}
-							disabled={!hasGraph}
-							popovertarget={kiosk.current ? undefined : `${id}-save-menu`}
-							onclick={() => {
-								if (kiosk.current) saving = true;
-							}}
+							aria-haspopup="true"
+							disabled={!view.hasGraph}
+							popovertarget="{id}-save-menu"
 						>
 							<Icon icon={iconSave} />
 						</Button>
 					</span>
-					{#if !kiosk.current}
-						<!-- A popover closes on Escape or a click outside it -->
-						<div
-							class="save-menu"
-							id="{id}-save-menu"
-							popover="auto"
-							style:position-anchor="--{id}-save"
-							bind:this={menu}
-						>
-							<Menu>
-								{#each saveChoices as choice (choice.label)}
-									<MenuItem icon={iconDownload} onclick={() => choose(choice.run)}>
-										{choice.label}
-									</MenuItem>
-								{/each}
-							</Menu>
-						</div>
-					{/if}
+					<!-- A popover closes on Escape or a click outside it -->
+					<div
+						class="save-menu"
+						id="{id}-save-menu"
+						popover="auto"
+						style:position-anchor="--{id}-save"
+						bind:this={menu}
+					>
+						<Menu>
+							{#each saveChoices as choice (choice.label)}
+								<MenuItem icon={iconDownload} onclick={() => choose(choice.run)}>
+									{choice.label}
+								</MenuItem>
+							{/each}
+						</Menu>
+					</div>
 					<Button
 						variant={advanced ? 'tonal' : 'text'}
 						iconType="full"
@@ -371,9 +189,9 @@
 					{#each alignments as option (option.value)}
 						<Chip
 							variant="general"
-							selected={xMode === option.value}
-							aria-pressed={xMode === option.value}
-							onclick={() => (xMode = option.value)}
+							selected={view.xMode === option.value}
+							aria-pressed={view.xMode === option.value}
+							onclick={() => (view.xMode = option.value)}
 						>
 							{option.label}
 						</Chip>
@@ -383,19 +201,15 @@
 
 			<div class="filter" role="group" aria-labelledby="{id}-range">
 				<span class="filter-label" id="{id}-range">
-					Show {xMode === 'day' ? 'first' : 'last'}
+					Show {view.xMode === 'day' ? 'first' : 'last'}
 				</span>
 				<div class="chips">
-					{#each ranges[xMode] as option (option.value)}
+					{#each ranges[view.xMode] as option (option.value)}
 						<Chip
 							variant="general"
-							selected={range === option.value}
-							aria-pressed={range === option.value}
-							onclick={() => {
-								if (xMode === 'day') dayRange = option.value;
-								else dateRange = option.value;
-								zoomReset++;
-							}}
+							selected={view.range === option.value}
+							aria-pressed={view.range === option.value}
+							onclick={() => view.setRange(option.value)}
 						>
 							{option.short}
 						</Chip>
@@ -409,18 +223,18 @@
 					<!-- Needs a second measurement to share the chart with -->
 					<Chip
 						variant="general"
-						selected={paired && canPair}
-						aria-pressed={paired && canPair}
+						selected={view.paired && canPair}
+						aria-pressed={view.paired && canPair}
 						disabled={!canPair}
-						onclick={() => (paired = true)}
+						onclick={() => (view.paired = true)}
 					>
 						Two per graph
 					</Chip>
 					<Chip
 						variant="general"
-						selected={!paired || !canPair}
-						aria-pressed={!paired || !canPair}
-						onclick={() => (paired = false)}
+						selected={!view.paired || !canPair}
+						aria-pressed={!view.paired || !canPair}
+						onclick={() => (view.paired = false)}
 					>
 						Separate
 					</Chip>
@@ -433,18 +247,18 @@
 		<p class="failed" role="alert">The image couldn't be created</p>
 	{/if}
 
-	{#if selected.length === 0}
+	{#if view.selected.length === 0}
 		<p class="empty">Select a trial to see its data</p>
-	{:else if visibleMetrics.length === 0}
+	{:else if view.visibleMetrics.length === 0}
 		<p class="empty">Select a measurement to see its data</p>
-	{:else if hasData}
-		<div class="charts" class:kiosk={kiosk.current}>
-			{#each charts as chart (chart.key)}
+	{:else if view.hasData}
+		<div class="charts">
+			{#each view.charts as chart (chart.key)}
 				<TimeSeriesChart
 					bind:this={drawn[chart.key]}
 					measures={chart.measures}
 					series={chart.series}
-					{xMode}
+					xMode={view.xMode}
 					group="{id}-charts"
 				/>
 			{/each}
@@ -453,19 +267,6 @@
 		<p class="empty">No readings in this range</p>
 	{/if}
 </div>
-
-{#if kiosk.current}
-	<FormDialog bind:open={saving} headline="Save" fullScreen>
-		<div class="save-choices">
-			{#each saveChoices as choice (choice.label)}
-				<button type="button" class="save-choice" onclick={() => choose(choice.run)}>
-					<Icon icon={iconDownload} size={40} />
-					{choice.label}
-				</button>
-			{/each}
-		</div>
-	</FormDialog>
-{/if}
 
 <style>
 	.compare {
@@ -570,53 +371,6 @@
 		display: grid;
 	}
 
-	/* Two large targets that share the screen */
-	.save-choices {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		flex: 1;
-		gap: 1rem;
-	}
-
-	.save-choice {
-		@apply --m3-title-large;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 0.75rem;
-		border: none;
-		border-radius: var(--m3-shape-large);
-		background: var(--m3c-secondary-container);
-		color: var(--m3c-on-secondary-container);
-		font-family: inherit;
-		cursor: pointer;
-	}
-
-	@media (hover: hover) {
-		.save-choice:hover {
-			background: color-mix(
-				in srgb,
-				var(--m3c-on-secondary-container) 8%,
-				var(--m3c-secondary-container)
-			);
-		}
-	}
-
-	.save-choice:focus-visible,
-	.save-choice:active {
-		background: color-mix(
-			in srgb,
-			var(--m3c-on-secondary-container) 12%,
-			var(--m3c-secondary-container)
-		);
-	}
-
-	.save-choice:focus-visible {
-		outline: 3px solid var(--m3c-secondary);
-		outline-offset: 2px;
-	}
-
 	@container (width < 900px) {
 		.picker {
 			flex-direction: column;
@@ -670,14 +424,5 @@
 		display: flex;
 		flex-direction: column;
 		gap: 1.5rem;
-	}
-
-	/*
-	 * On the touchscreen each graph nearly fills the screen once scrolled to, and reaches
-	 * into the page's side padding
-	 */
-	.charts.kiosk {
-		--chart-height: clamp(18rem, 100dvh - 3rem, 32rem);
-		margin-inline: -1.5rem;
 	}
 </style>

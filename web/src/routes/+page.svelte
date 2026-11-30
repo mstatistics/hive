@@ -2,32 +2,25 @@
 	import { ListItem, Icon } from 'm3-svelte';
 	import iconDevicesOther from '@ktibow/iconset-material-symbols/devices-other';
 	import iconArrowForward from '@ktibow/iconset-material-symbols/arrow-forward';
-	import ActiveTrial from '#lib/components/ActiveTrial.svelte';
 	import ExperimentList from '#lib/components/ExperimentList.svelte';
 	import TrialCard from '#lib/components/TrialCard.svelte';
 	import { getKiosk } from '#lib/kiosk.ts';
-	import { devices, thisDevice, trials } from '#lib/mock.ts';
-	import { isCurrent } from '#lib/trials.ts';
+	import { changes } from '#lib/lifecycle.svelte.ts';
+	import { devices, trials } from '#lib/mock.ts';
+	import TouchHome from '#lib/touch/TouchHome.svelte';
 
 	const kiosk = getKiosk();
-
-	// For kiosk mode, which is only about this device. It runs at most one unfinished trial.
-	const activeTrial = trials.find((t) => t.deviceId === thisDevice.id && isCurrent(t));
 </script>
 
-<div class="page">
-	<!-- Not shown, but screen readers still get a page heading -->
-	<h1 class="visually-hidden">Home</h1>
+{#if kiosk.current}
+	{#key changes.count}
+		<TouchHome />
+	{/key}
+{:else}
+	<div class="page">
+		<!-- Not shown, but screen readers still get a page heading -->
+		<h1 class="visually-hidden">Home</h1>
 
-	{#if kiosk.current}
-		<section class="section" aria-label="Active trial">
-			{#if activeTrial}
-				<ActiveTrial trial={activeTrial} />
-			{:else}
-				<p class="empty">No active trial</p>
-			{/if}
-		</section>
-	{:else}
 		<!-- Trials -->
 		<section class="section">
 			<h2 class="section-heading">Recent Trials</h2>
@@ -39,17 +32,15 @@
 				{/each}
 			</div>
 		</section>
-	{/if}
 
-	<section class="section">
-		<a class="section-heading-link" href="/experiments">
-			<h2 class="section-heading">Experiments</h2>
-			<Icon style="margin-left: 0.25rem;" icon={iconArrowForward} />
-		</a>
-		<ExperimentList />
-	</section>
+		<section class="section">
+			<a class="section-heading-link" href="/experiments">
+				<h2 class="section-heading">Experiments</h2>
+				<Icon style="margin-left: 0.25rem;" icon={iconArrowForward} />
+			</a>
+			<ExperimentList />
+		</section>
 
-	{#if !kiosk.current}
 		<!-- Devices preview -->
 		<section class="section">
 			<a class="section-heading-link" href="/devices">
@@ -71,8 +62,8 @@
 				{/each}
 			</div>
 		</section>
-	{/if}
-</div>
+	</div>
+{/if}
 
 <style>
 	.page {
@@ -115,12 +106,6 @@
 
 	.section-heading-link .section-heading {
 		margin-bottom: 0;
-	}
-
-	.empty {
-		@apply --m3-body-large;
-		margin: 0;
-		color: var(--m3c-on-surface-variant);
 	}
 
 	/* Trials carousel */

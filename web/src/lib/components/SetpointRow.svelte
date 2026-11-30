@@ -4,9 +4,8 @@
 	import iconShowChart from '@ktibow/iconset-material-symbols/show-chart';
 	import DayCurveEditor from '#lib/components/DayCurveEditor.svelte';
 	import {
-		formatAmount,
-		isOff,
-		parseValue,
+		curveSummary,
+		typedValue,
 		type Channel,
 		type ChannelType,
 		type Point
@@ -44,23 +43,10 @@
 	// A single value holds all day. Blank or 0 turns the setpoint off.
 	function enterValue(next: string) {
 		typing = next;
-		if (next.trim() === '') {
-			channel = { points: [] };
-			return;
-		}
-		const value = parseValue(next, type);
-		if (value === undefined) channel = { points: channel.points, invalid: next };
-		else channel = { points: value === 0 ? [] : [{ minute: only?.minute ?? 0, value }] };
+		channel = typedValue(channel, next, type);
 	}
 
-	const summary = $derived.by(() => {
-		if (isOff(channel.points)) return `Off, ${channel.points.length} points`;
-		const values = channel.points.map((p) => p.value);
-		const low = Math.min(...values);
-		const high = Math.max(...values);
-		const range = low === high ? formatAmount(low, type) : `${low} to ${formatAmount(high, type)}`;
-		return `${range}, ${values.length} points`;
-	});
+	const summary = $derived(curveSummary(channel.points, type));
 </script>
 
 <div class="setpoint">

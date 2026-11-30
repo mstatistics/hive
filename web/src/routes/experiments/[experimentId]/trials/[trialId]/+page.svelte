@@ -11,15 +11,14 @@
 	import MediaCard from '#lib/components/MediaCard.svelte';
 	import TrialStatus from '#lib/components/TrialStatus.svelte';
 	import { getKiosk } from '#lib/kiosk.ts';
+	import { changes } from '#lib/lifecycle.svelte.ts';
 	import { recipes, type Trial } from '#lib/mock.ts';
-	import { trialsInScope } from '#lib/scope.ts';
+	import TouchTrial from '#lib/touch/TouchTrial.svelte';
 	import { dateStart, dayNumber, formatDate, isCurrent, timeStat } from '#lib/trials.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	const kiosk = getKiosk();
-	// Checked here rather than in load, which doesn't know about `?frame`
-	const visible = $derived(trialsInScope([data.trial], kiosk.current).length > 0);
 
 	// Edits made here are only kept until the page is left
 	type Details = Pick<Trial, 'name' | 'recipeName'>;
@@ -31,7 +30,7 @@
 		const started = timeStat('Started', Date.parse(trial.startedAt));
 		return [
 			{ label: 'Recipe', value: trial.recipeName },
-			...(kiosk.current ? [] : [{ label: 'Device', value: trial.deviceName }]),
+			{ label: 'Device', value: trial.deviceName },
 			{ label: 'Planted', value: formatDate(trial.startDate) },
 			{ label: 'Started', value: `${started.value}, ${started.detail}` },
 			...(trial.endDate ? [{ label: 'Ended', value: formatDate(trial.endDate) }] : [])
@@ -54,7 +53,11 @@
 	}
 </script>
 
-{#if visible}
+{#if kiosk.current}
+	{#key `${data.trial.id} ${changes.count}`}
+		<TouchTrial experiment={data.experiment} trial={data.trial} />
+	{/key}
+{:else}
 	<div class="page">
 		<div class="back">
 			<Button
@@ -130,8 +133,6 @@
 			</div>
 		{/snippet}
 	</FormDialog>
-{:else}
-	<p>Trial not found</p>
 {/if}
 
 <style>

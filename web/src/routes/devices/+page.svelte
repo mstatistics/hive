@@ -4,6 +4,7 @@
 	import FormDialog from '#lib/components/FormDialog.svelte';
 	import { getKiosk } from '#lib/kiosk.ts';
 	import { devices } from '#lib/mock.ts';
+	import TouchNotFound from '#lib/touch/TouchNotFound.svelte';
 
 	// This page doesn't exist in kiosk mode, which is only about this device
 	const kiosk = getKiosk();
@@ -26,7 +27,7 @@
 </script>
 
 {#if kiosk.current}
-	<p>Page not found</p>
+	<TouchNotFound />
 {:else}
 	<div class="page">
 		<header class="page-header">

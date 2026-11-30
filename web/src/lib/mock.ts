@@ -17,6 +17,12 @@ export interface Trial {
 	endDate?: string;
 	status: TrialStatus;
 	thumbnail?: string;
+	// Where the user last moved the trial to in its recipe: this phase, from this day
+	anchor?: { phase: number; day: number };
+	// Days added to a phase (or taken away), for this trial only, by phase
+	extraDays?: Record<number, number>;
+	// Changes made while it ran, with UTC timestamps
+	history?: { at: string; label: string }[];
 }
 
 export interface Experiment {
@@ -35,9 +41,9 @@ export interface Recipe {
 	description: string;
 	// Free text, the same as an experiment's owner
 	owner?: string;
-	// Summary of the schedule, which isn't modelled here yet
-	stages: number;
-	days: number;
+	// Days in each phase but the last, which lasts until the trial is ended. The rest of
+	// the schedule isn't modelled here yet.
+	phaseLengths: number[];
 }
 
 export interface Device {
@@ -62,54 +68,47 @@ export const recipes: Recipe[] = [
 		name: 'Mediterranean Herbs v2',
 		description: 'Warmer days and a longer photoperiod for basil and oregano.',
 		owner: 'Alex Rivera',
-		stages: 3,
-		days: 60
+		phaseLengths: [14, 21]
 	},
 	{
 		id: 'r2',
 		name: 'Mediterranean Herbs v1',
 		description: 'The first herb schedule, with a fixed light period.',
 		owner: 'Alex Rivera',
-		stages: 3,
-		days: 60
+		phaseLengths: [14, 21]
 	},
 	{
 		id: 'r3',
 		name: 'High-Yield Tomato',
 		description: 'CO₂ enrichment during flowering and fruit set.',
 		owner: 'Group 6',
-		stages: 4,
-		days: 90
+		phaseLengths: [14, 21, 25]
 	},
 	{
 		id: 'r4',
 		name: 'Leafy Green Standard',
 		description: 'Cool, steady conditions for lettuce and spinach.',
 		owner: 'Period 4 Group 5',
-		stages: 2,
-		days: 45
+		phaseLengths: [14]
 	},
 	{
 		id: 'r5',
 		name: 'Baby Greens Accelerated',
 		description: 'Short cycle with high light intensity.',
-		stages: 2,
-		days: 30
+		phaseLengths: [10]
 	},
 	{
 		id: 'r6',
 		name: 'Fast Track Microgreens',
 		description: 'A dark germination stage, then blue-heavy light.',
 		owner: 'Period 2 Group 1',
-		stages: 2,
-		days: 14
+		phaseLengths: [4]
 	},
 	{
 		id: 'r7',
 		name: 'Deficit Irrigation v1',
 		description: 'Reduced watering after establishment.',
-		stages: 3,
-		days: 35
+		phaseLengths: [10, 15]
 	}
 ];
 

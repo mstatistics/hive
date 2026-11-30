@@ -65,6 +65,10 @@
     --series-7: light-dark(#6a4ce2, #9887ef);
     --series-8: light-dark(#ec4647, #eb6263);
 
+    /* CO2's graph color, checked for colorblind separation from the blue and orange used
+       for the other measurements */
+    --measure-co2: light-dark(#a8308f, #c4459f);
+
     /* Grow light channels, in the recipe builder. White light is drawn as gray. */
     --light-white: light-dark(#7d857b, #c3cac0);
     --light-blue: light-dark(#257de0, #338ced);

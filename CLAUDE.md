@@ -38,6 +38,8 @@ The schema detail lives in the migrations. They don't include experiments or tri
 - Sensors implement a common `Sensor` class. Native C drivers are wrapped with `cffi`, and can be built against mocks
   to run without hardware.
 - The current sensor is the SCD30 (CO2, temperature, humidity).
+- **More measurements and actuators will be added.** Water temperature, pH, EC and dissolved oxygen (DO) measurements
+  are expected, and more things to set, such as pH. Don't write code or layouts that assume today's set.
 
 ## Domain model
 
@@ -58,6 +60,14 @@ One specific grow run: a recipe assigned to a device with a planting date.
 
 - Status is `active`, `paused`, or `completed`.
 - The daemon drives the device according to the trial's recipe.
+- **A recipe never ends a trial.** Its last stage lasts until the user ends the trial. Ending at any time is a normal
+  path that's likely the main one, so don't call it an "override" in the UI.
+- The touchscreen UI can start the next trial (ending the running one), change the running trial's recipe or phase, and
+  end it, choosing whether the device then keeps its conditions or turns everything off. Only the UI does this so far, on
+  sample data; the daemon and schema don't yet.
+- **Direction, not designed yet:** trials and experiments should be a way to organize runs, not the only way to use a
+  device. The main way to change what a device runs will likely start from a recipe. Graphs should later cover more than
+  sensor readings, including a record of setpoint history.
 - A trial produces readings, photos, and events.
 - Its thumbnail is the most recent photo from its device during the trial window.
 
@@ -66,7 +76,7 @@ One specific grow run: a recipe assigned to a device with a planting date.
 A named grow plan. It has a name, an optional description, and an optional owner (free text, the same as an
 experiment's). It is structured as:
 
-- **Stages**, defined by day ranges (day 0 is the planting date).
+- **Stages**, defined by day ranges (day 0 is the planting date). The last stage has no end.
 - Each stage has **schedule windows** by time of day (`HH:MM`). Overnight windows wrap past midnight.
 - Each window has **setpoints**, each giving an actuator a target value.
 
@@ -85,6 +95,7 @@ Recipes and experiments can be created and edited in both the cloud and device U
 ## Time and retention
 
 - Store UTC only.
+- Show clock times in the user's preferred format, 12- or 24-hour. Don't assume 24-hour.
 - Flag readings taken while the clock wasn't synchronized.
 - Keep raw readings on the device for 30-90 days, and summaries much longer.
 

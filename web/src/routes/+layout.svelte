@@ -18,15 +18,17 @@
 	import iconSwitchAccount from '@ktibow/iconset-material-symbols/switch-account';
 	// import favicon from '$lib/assets/favicon.svg';
 	import OnscreenKeyboard from '#lib/components/OnscreenKeyboard.svelte';
+	import TouchNav from '#lib/touch/TouchNav.svelte';
 	import ScreenFrame from '#lib/components/ScreenFrame.svelte';
 	import { setKiosk } from '#lib/kiosk.ts';
+	import { localeHour12, setClock } from '#lib/time-format.ts';
 	import { currentOrg } from '#lib/mock.ts';
 
 	let { data, children }: LayoutProps = $props();
 
 	let railOpen = $state(false);
-	// Below Material 3's expanded width, which includes the touchscreen, the open rail covers
-	// the page instead of squeezing it
+	// Below Material 3's expanded width, the website's open rail covers the page instead of
+	// squeezing it
 	const smallScreen = new MediaQuery('width < 840px', false);
 	const covering = $derived(smallScreen.current && railOpen);
 	afterNavigate(() => {
@@ -46,6 +48,19 @@
 		insideFrame = dev && window.frameElement?.hasAttribute('data-screen-frame') === true;
 	});
 	const kiosk = $derived(insideFrame || data.kiosk);
+	// Kept here once chosen, as changing the cookie doesn't reload the layout's data
+	let chosenClock = $state<string>();
+	const clock = $derived(chosenClock ?? data.clock);
+	setClock({
+		get hour12() {
+			return clock ? clock === '12' : localeHour12();
+		},
+		choose(hour12) {
+			chosenClock = hour12 ? '12' : '24';
+			document.cookie = `clock=${chosenClock}; path=/; max-age=31536000; samesite=lax`;
+		}
+	});
+
 	setKiosk({
 		get current() {
 			return kiosk;
@@ -91,39 +106,37 @@
 	<ScreenFrame url={page.url} />
 {:else}
 	<div class="app-shell">
-		<NavigationRail
-			collapse
-			bind:open={railOpen}
-			modal={smallScreen.current}
-			iconType="full"
-			fab={kiosk ? undefined : orgPanel}
-		>
-			{#if kiosk}
-				<!-- Shares the free space with the bottom item, centering the ones between -->
-				<div class="rail-spacer"></div>
-			{/if}
-			<NavigationRailItem
-				label="Home"
-				title="Home"
-				icon={iconHome}
-				active={path === '/'}
-				href="/"
-			/>
-			<NavigationRailItem
-				label="Experiments"
-				title="Experiments"
-				icon={iconScience}
-				active={path.startsWith('/experiments')}
-				href="/experiments"
-			/>
-			<NavigationRailItem
-				label="Recipes"
-				title="Recipes"
-				icon={iconMenuBook}
-				active={path.startsWith('/recipes')}
-				href="/recipes"
-			/>
-			{#if !kiosk}
+		{#if kiosk}
+			<TouchNav {path} />
+		{:else}
+			<NavigationRail
+				collapse
+				bind:open={railOpen}
+				modal={smallScreen.current}
+				iconType="full"
+				fab={orgPanel}
+			>
+				<NavigationRailItem
+					label="Home"
+					title="Home"
+					icon={iconHome}
+					active={path === '/'}
+					href="/"
+				/>
+				<NavigationRailItem
+					label="Experiments"
+					title="Experiments"
+					icon={iconScience}
+					active={path.startsWith('/experiments')}
+					href="/experiments"
+				/>
+				<NavigationRailItem
+					label="Recipes"
+					title="Recipes"
+					icon={iconMenuBook}
+					active={path.startsWith('/recipes')}
+					href="/recipes"
+				/>
 				<NavigationRailItem
 					label="Devices"
 					title="Devices"
@@ -131,18 +144,8 @@
 					active={path.startsWith('/devices')}
 					href="/devices"
 				/>
-			{/if}
 
-			<div class="rail-bottom">
-				{#if kiosk}
-					<NavigationRailItem
-						label="Settings"
-						title="Device settings"
-						icon={iconSettings}
-						active={path.startsWith('/settings')}
-						href="/settings"
-					/>
-				{:else}
+				<div class="rail-bottom">
 					<NavigationRailItem
 						label="Account"
 						title="Account"
@@ -150,11 +153,12 @@
 						active={false}
 						href="/account"
 					/>
-				{/if}
-			</div>
-		</NavigationRail>
+				</div>
+			</NavigationRail>
+		{/if}
 
-		<main class="main-content" inert={covering}>
+		<!-- Touch screens fit the display, so nothing scrolls -->
+		<main class="main-content" class:kiosk inert={covering && !kiosk}>
 			{@render children()}
 		</main>
 	</div>
@@ -184,6 +188,12 @@
 		overflow-y: auto;
 		padding: 2rem 2.5rem;
 		background: var(--m3c-surface);
+	}
+
+	.main-content.kiosk {
+		min-width: 0;
+		padding: 0;
+		overflow: hidden;
 	}
 
 	/*
@@ -233,8 +243,7 @@
 		background-color: color-mix(in srgb, var(--m3c-on-surface-variant) 12%, transparent);
 	}
 
-	/* Pin the account or settings item to the bottom of the rail */
-	.rail-spacer,
+	/* Pin the account item to the bottom of the rail */
 	.rail-bottom {
 		margin-top: auto;
 	}

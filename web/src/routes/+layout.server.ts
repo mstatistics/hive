@@ -5,8 +5,10 @@ import type { LayoutServerLoad } from './$types';
 // and `?kiosk=0` or `?kiosk=false` turns it off. A cookie remembers the choice, because
 // links don't carry query parameters.
 export const load: LayoutServerLoad = ({ url, cookies }) => {
+	// The touchscreen's 12- or 24-hour setting, '12' or '24', if one has been chosen
+	const clock = cookies.get('clock');
 	const param = url.searchParams.get('kiosk');
-	if (param === null) return { kiosk: cookies.get('kiosk') === '1' };
+	if (param === null) return { kiosk: cookies.get('kiosk') === '1', clock };
 
 	const kiosk = param !== '0' && param !== 'false';
 	cookies.set('kiosk', kiosk ? '1' : '0', {
@@ -15,5 +17,5 @@ export const load: LayoutServerLoad = ({ url, cookies }) => {
 		secure: false,
 		maxAge: 60 * 60 * 24 * 365
 	});
-	return { kiosk };
+	return { kiosk, clock };
 };

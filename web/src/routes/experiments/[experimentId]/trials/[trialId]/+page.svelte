@@ -31,7 +31,6 @@
 		return [
 			{ label: 'Recipe', value: trial.recipeName },
 			{ label: 'Device', value: trial.deviceName },
-			{ label: 'Planted', value: formatDate(trial.startDate) },
 			{ label: 'Started', value: `${started.value}, ${started.detail}` },
 			...(trial.endDate ? [{ label: 'Ended', value: formatDate(trial.endDate) }] : [])
 		];

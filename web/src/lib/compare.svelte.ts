@@ -2,7 +2,7 @@ import { chartImage, type DrawChart } from './chart-image.ts';
 import { metrics, type MetricKey } from './metrics.ts';
 import { MOCK_NOW, type Trial } from './mock.ts';
 import { readingsFor, type Reading } from './mock-readings.ts';
-import { dateStart, isCurrent } from './trials.ts';
+import { dayZero, isCurrent } from './trials.ts';
 import type { Series } from './components/TimeSeriesChart.svelte';
 
 export const MAX_TRIALS = 8;
@@ -112,7 +112,7 @@ export class Compare {
 						color: `--series-${this.selection[trial.id]}`,
 						data: readings.map((reading) => [
 							this.xMode === 'day'
-								? (reading.time - dateStart(trial.startDate)) / DAY_MS
+								? (reading.time - dayZero(trial)) / DAY_MS
 								: reading.time,
 							reading[metric.key]
 						])
@@ -128,7 +128,7 @@ export class Compare {
 		if (this.range === 'all') return readings;
 		const days = Number(this.range);
 		if (this.xMode === 'day') {
-			const end = dateStart(trial.startDate) + days * DAY_MS;
+			const end = dayZero(trial) + days * DAY_MS;
 			return readings.filter((reading) => reading.time < end);
 		}
 		const start = MOCK_NOW.getTime() - days * DAY_MS;
@@ -165,7 +165,7 @@ export class Compare {
 		const lines = [`trial,${withDevice ? 'device,' : ''}time_utc,day,metric,value`];
 		for (const { trial, readings } of this.slices) {
 			for (const reading of readings) {
-				const day = Math.floor((reading.time - dateStart(trial.startDate)) / DAY_MS);
+				const day = Math.floor((reading.time - dayZero(trial)) / DAY_MS);
 				for (const metric of this.visibleMetrics) {
 					const value = reading[metric.key];
 					if (value === null) continue;

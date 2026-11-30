@@ -17,7 +17,7 @@ export class RecipeDraft {
 	// The last phase has no length: it lasts until the trial is ended
 	isLast = (index: number) => index === this.phases.length - 1;
 
-	// Phases run back to back from the planting date, day 0
+	// Phases run back to back from day 0, when the trial starts
 	dayRanges = $derived.by(() => {
 		let start: number | undefined = 0;
 		return this.phases.map((phase, index) => {

@@ -56,8 +56,9 @@ different recipes (e.g. two lighting schedules).
 
 ### Trial
 
-One specific grow run: a recipe assigned to a device with a planting date.
+One specific grow run: a recipe assigned to a device.
 
+- **A trial is planted when it's started.** There's no separate planting date or start time to enter.
 - Status is `active`, `paused`, or `completed`.
 - The daemon drives the device according to the trial's recipe.
 - **A recipe never ends a trial.** Its last stage lasts until the user ends the trial. Ending at any time is a normal
@@ -76,7 +77,7 @@ One specific grow run: a recipe assigned to a device with a planting date.
 A named grow plan. It has a name, an optional description, and an optional owner (free text, the same as an
 experiment's). It is structured as:
 
-- **Stages**, defined by day ranges (day 0 is the planting date). The last stage has no end.
+- **Stages**, defined by day ranges (day 0 is the day the trial started). The last stage has no end.
 - Each stage has **schedule windows** by time of day (`HH:MM`). Overnight windows wrap past midnight.
 - Each window has **setpoints**, each giving an actuator a target value.
 
@@ -86,7 +87,7 @@ schema will be updated later, so don't change the builder to fit the current one
 
 Actuator types (light, fan, heater, etc.) come from a catalog that defines each one's unit and value range. Each
 control cycle, the daemon drives the actuators to the current setpoints, using fail-safe defaults when no window
-applies. The active recipe and planting date are stored on the device, so the full schedule runs offline.
+applies. The active recipe and trial start are stored on the device, so the full schedule runs offline.
 
 ### Editing
 

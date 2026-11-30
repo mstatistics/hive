@@ -13,7 +13,7 @@
 	const own = $derived(
 		trialsInScope(trials, true)
 			.filter((trial) => trial.experimentId === data.experiment.id)
-			.sort((a, b) => b.startDate.localeCompare(a.startDate))
+			.sort((a, b) => b.startedAt.localeCompare(a.startedAt))
 	);
 </script>
 

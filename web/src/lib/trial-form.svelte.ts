@@ -1,5 +1,5 @@
 import { MOCK_NOW, devices, type Experiment, type Trial } from './mock.ts';
-import { dateStart, isCurrent } from './trials.ts';
+import { isCurrent } from './trials.ts';
 
 // A device runs at most one unfinished trial, in this experiment or any other
 export const runningOn = (trials: Trial[], deviceId: string) =>
@@ -20,21 +20,11 @@ export class NewTrialForm {
 	name = $state('');
 	recipe = $state('');
 	deviceId = $state('');
-	startDate = $state('');
-	startTime = $state('');
 
 	reset(deviceId = '') {
 		this.name = '';
 		this.recipe = '';
 		this.deviceId = deviceId;
-		this.startDate = MOCK_NOW.toISOString().slice(0, 10);
-		this.startTime = MOCK_NOW.toTimeString().slice(0, 5);
-	}
-
-	// The form's date and local time as a UTC timestamp
-	startedAt(): string | undefined {
-		const time = new Date(`${this.startDate}T${this.startTime}`);
-		return Number.isNaN(time.getTime()) ? undefined : time.toISOString();
 	}
 
 	canCreate(trials: Trial[]): boolean {
@@ -42,12 +32,11 @@ export class NewTrialForm {
 			this.name.trim() !== '' &&
 			this.recipe !== '' &&
 			devices.some((device) => device.id === this.deviceId) &&
-			!runningOn(trials, this.deviceId) &&
-			!Number.isNaN(dateStart(this.startDate)) &&
-			this.startedAt() !== undefined
+			!runningOn(trials, this.deviceId)
 		);
 	}
 
+	// A trial starts, and is planted, when it's created
 	build(experiment: Pick<Experiment, 'id' | 'name'>, id: string): Trial {
 		return {
 			id,
@@ -57,8 +46,7 @@ export class NewTrialForm {
 			recipeName: this.recipe,
 			deviceId: this.deviceId,
 			deviceName: devices.find((device) => device.id === this.deviceId)!.name,
-			startDate: this.startDate,
-			startedAt: this.startedAt()!,
+			startedAt: MOCK_NOW.toISOString(),
 			status: 'active'
 		};
 	}

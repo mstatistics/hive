@@ -37,7 +37,6 @@
 			...(current && recipe
 				? [{ label: 'Now', value: phaseLine(phaseAt(trial, recipe, day), day) }]
 				: []),
-			{ label: 'Planted', value: formatDate(trial.startDate) },
 			{ label: 'Started', value: `${started.value}, ${time}` },
 			...(trial.endDate ? [{ label: 'Ended', value: formatDate(trial.endDate) }] : [])
 		];

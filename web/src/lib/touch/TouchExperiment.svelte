@@ -31,7 +31,7 @@
 			.filter((trial) => trial.experimentId === original.id)
 			.sort(
 				(a, b) =>
-					Number(isCurrent(b)) - Number(isCurrent(a)) || b.startDate.localeCompare(a.startDate)
+					Number(isCurrent(b)) - Number(isCurrent(a)) || b.startedAt.localeCompare(a.startedAt)
 			);
 	});
 

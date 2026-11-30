@@ -1,7 +1,6 @@
 <script lang="ts">
 	import {
 		Button,
-		DateFieldOutlined,
 		Icon,
 		SelectOutlined,
 		TextFieldOutlined,
@@ -43,7 +42,7 @@
 	const own = $derived(
 		allTrials
 			.filter((trial) => trial.experimentId === experiment.id)
-			.sort((a, b) => b.startDate.localeCompare(a.startDate))
+			.sort((a, b) => b.startedAt.localeCompare(a.startedAt))
 	);
 	const sections = $derived(
 		[
@@ -160,14 +159,6 @@
 									Every device is running a trial. Complete one to free its device.
 								</p>
 							{/if}
-							<DateFieldOutlined label="Planting date" required bind:value={form.startDate} />
-							<TextFieldOutlined
-								label="Start time"
-								type="time"
-								required
-								bind:value={form.startTime}
-								enter={submit}
-							/>
 						{/snippet}
 					</CreateAction>
 				{/key}

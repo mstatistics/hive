@@ -24,8 +24,7 @@ function record(trial: Trial, label: string) {
 
 function finish(trial: Trial) {
 	trial.status = 'completed';
-	// A trial ended before its planting date lasted no days
-	trial.endDate = today() < trial.startDate ? trial.startDate : today();
+	trial.endDate = today();
 	record(trial, 'Ended');
 }
 

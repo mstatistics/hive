@@ -18,7 +18,7 @@
 	import { metrics } from '#lib/metrics.ts';
 	import type { Trial } from '#lib/mock.ts';
 	import { getClock } from '#lib/time-format.ts';
-	import { dateStart, isCurrent } from '#lib/trials.ts';
+	import { dayZero, isCurrent } from '#lib/trials.ts';
 	import FullScreen from './FullScreen.svelte';
 	import PagedList from './PagedList.svelte';
 	import PickerField from './PickerField.svelte';
@@ -55,7 +55,7 @@
 		return Object.entries(labels).map(([at, names]) => {
 			const time = Date.parse(at);
 			return {
-				x: view.xMode === 'day' ? (time - dateStart(trial.startDate)) / 86_400_000 : time,
+				x: view.xMode === 'day' ? (time - dayZero(trial)) / 86_400_000 : time,
 				label: names.length > 1 ? `${names.length} changes` : names[0]
 			};
 		});

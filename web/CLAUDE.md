@@ -56,8 +56,8 @@ How the website (desktop and phone) is built today. Good starting points, not ru
   instead. An experiment's current trials end with a dashed placeholder card that opens the New trial dialog.
   - A card has its name, any attention lines (`TrialStatus.svelte`), labelled facts (`CardDetails.svelte`), then
     called-out values (`CardStats.svelte`). Timestamps show in the viewer's time zone.
-- **Trial times:** New trial asks for a planting date, which sets day 0, and a start time. Both are entered in the
-  viewer's local time, and the start is stored as a UTC timestamp (`startedAt`). The migrations have no trials yet.
+- **Trial times:** a trial is planted when it's started, so New trial asks for no date or time. The start is stored as a
+  UTC timestamp (`startedAt`), and its UTC date is day 0 (`dayZero` in `trials.ts`). The migrations have no trials yet.
 - **Recipe phases:** every phase but the last has a length in days. The last lasts until the trial is ended. Where a
   trial is in its recipe comes from `recipe-schedule.ts`.
 - **Recipe builder:** a draft at `/recipes/new` (model in `src/lib/recipe.ts`). The database schema can't hold its
@@ -142,7 +142,7 @@ mode.** The Design rules above still apply.
 - `Screen` (header with Back and actions, and a body), `TouchButton` (use it instead of m3-svelte buttons, which have no
   64px size), `PagedList`, `FullScreen`.
 - `TouchField` for a line of text, `TouchTextBox` for longer text (a plain filled box that pages), `PickerField` to open
-  a picker, `ChoicePicker` (in place of a dropdown), `DatePicker`, `TimePicker` (a number pad, with AM and PM for 12-hour
+  a picker, `ChoicePicker` (in place of a dropdown), `TimePicker` (a number pad, with AM and PM for 12-hour
   users; don't use the browser's time inputs), `Stepper` (minus and plus, only on the daily curve; don't add it to value
   fields), `SetpointLine` (a setpoint's value, Off and graph buttons on one line).
 - `OnscreenKeyboard.svelte` opens on a tap on any text field, covering the screen with one line at the top for the text.

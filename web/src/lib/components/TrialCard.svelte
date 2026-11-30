@@ -32,12 +32,11 @@
 	const timing = $derived.by((): Stat[] => {
 		const updated = latestReading(trial)?.time;
 		const offline = devices.find((d) => d.id === trial.deviceId)!.status === 'offline';
-		const future = Date.parse(trial.startedAt) > MOCK_NOW.getTime();
 		return [
 			current
 				? dayStat(trial, MOCK_NOW.getTime())
 				: { label: 'Days', value: String(dayNumber(trial, dateStart(trial.endDate!))) },
-			timeStat(future ? 'Starts' : 'Started', Date.parse(trial.startedAt)),
+			timeStat('Started', Date.parse(trial.startedAt)),
 			{ ...timeStat('Updated', updated), stale: current && offline }
 		];
 	});

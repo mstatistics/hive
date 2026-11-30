@@ -28,7 +28,7 @@ export const phaseLength = (trial: Trial, recipe: Recipe, index: number): number
 		? recipe.phaseLengths[index] + (trial.extraDays?.[index] ?? 0)
 		: undefined;
 
-// Phases run back to back from the planting date, or from where the user last moved the
+// Phases run back to back from day 0, or from where the user last moved the
 // trial to
 export function phaseAt(trial: Trial, recipe: Recipe, day: number): PhasePosition {
 	let index = Math.min(trial.anchor?.phase ?? 0, recipe.phaseLengths.length);

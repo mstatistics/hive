@@ -15,9 +15,12 @@ export const formatShortDate = (date: string) => shortDateFormat.format(new Date
 // UTC milliseconds at the start of a YYYY-MM-DD date
 export const dateStart = (date: string) => Date.parse(`${date}T00:00:00Z`);
 
-// Whole days since planting. Negative before the planting date.
+// UTC milliseconds at the start of the day the trial was started, which is day 0
+export const dayZero = (trial: Trial) => dateStart(trial.startedAt.slice(0, 10));
+
+// Whole days since the day the trial was started
 export function dayNumber(trial: Trial, at: number): number {
-	return Math.floor((at - dateStart(trial.startDate)) / DAY_MS);
+	return Math.floor((at - dayZero(trial)) / DAY_MS);
 }
 
 export function formatAgo(from: number, now: number): string {
@@ -31,8 +34,7 @@ export function formatAgo(from: number, now: number): string {
 export const isCurrent = (trial: Trial) => trial.status !== 'completed';
 
 export function dayStat(trial: Trial, at: number) {
-	const day = dayNumber(trial, at);
-	return { label: 'Day', value: day < 0 ? '–' : String(day) };
+	return { label: 'Day', value: String(dayNumber(trial, at)) };
 }
 
 // Timestamps are stored in UTC and shown in the viewer's time zone

@@ -83,6 +83,9 @@ A global `NavigationRail` in `src/routes/+layout.svelte`, which expands to show 
   preview below. A compile-time environment variable will replace the query parameter and cookie.
 - In dev builds only, `?frame` shows the app in an 800x480 iframe (`ScreenFrame.svelte`). The page inside is always in
   kiosk mode, without setting the cookie.
+- In kiosk mode, tapping a text field opens `OnscreenKeyboard.svelte` over the whole screen, with one line at the top
+  for the text. It types printable ASCII only, with no new line key, and shows a number pad for numeric and time fields.
+  Date fields keep their date picker. It sets `inputmode="none"` on every field to keep the device's own keyboard hidden.
 - Rail items and icon-only buttons have hover text. Icon-only buttons also need an accessible name (`aria-label`).
 - Recipes are managed on their own page, not shown on Home.
 

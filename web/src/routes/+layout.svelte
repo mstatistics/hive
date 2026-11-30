@@ -15,6 +15,7 @@
 	import iconSettings from '@ktibow/iconset-material-symbols/settings';
 	import iconSwitchAccount from '@ktibow/iconset-material-symbols/switch-account';
 	// import favicon from '$lib/assets/favicon.svg';
+	import OnscreenKeyboard from '#lib/components/OnscreenKeyboard.svelte';
 	import ScreenFrame from '#lib/components/ScreenFrame.svelte';
 	import { currentOrg } from '#lib/mock.ts';
 
@@ -137,6 +138,10 @@
 			{@render children()}
 		</main>
 	</div>
+
+	{#if kiosk}
+		<OnscreenKeyboard />
+	{/if}
 {/if}
 
 <style>

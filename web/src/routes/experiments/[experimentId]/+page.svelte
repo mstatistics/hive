@@ -362,6 +362,11 @@
 		margin-bottom: 2.5rem;
 	}
 
+	/* Lets the page end on the graphs */
+	#compare {
+		margin-bottom: 0;
+	}
+
 	.section-heading {
 		@apply --m3-title-large;
 		margin: 0 0 0.75rem;

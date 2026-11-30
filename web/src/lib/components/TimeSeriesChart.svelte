@@ -390,7 +390,7 @@
 	}
 
 	.plot {
-		height: 18rem;
+		height: var(--chart-height, 18rem);
 	}
 
 	.error {

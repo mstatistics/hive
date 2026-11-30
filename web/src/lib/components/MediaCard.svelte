@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { Card } from 'm3-svelte';
 
-	// A photo and details as one linked card. Fills its container. The details can use the
+	// A photo and details as one card, linked when given an href. Fills its container. The details can use the
 	// "name" and "line" classes, plus "attention" for anything that needs a look. A wide card
 	// puts the photo beside the details when its size container has room.
 	let {
@@ -12,7 +12,7 @@
 		wide = false,
 		children
 	}: {
-		href: string;
+		href?: string;
 		image?: string;
 		placeholder: string;
 		wide?: boolean;
@@ -20,7 +20,11 @@
 	} = $props();
 </script>
 
-<a class="media-card" class:wide {href}>
+<svelte:element
+	this={href ? 'a' : 'div'}
+	class={['media-card', { wide, linked: href }]}
+	{href}
+>
 	<Card variant="filled" data-media-card>
 		<span class="art">
 			{#if image}
@@ -33,7 +37,7 @@
 			{@render children()}
 		</span>
 	</Card>
-</a>
+</svelte:element>
 
 <style>
 	.media-card {
@@ -65,17 +69,17 @@
 	}
 
 	@media (hover: hover) {
-		.media-card:hover {
+		.linked:hover {
 			box-shadow: var(--m3-elevation-1);
 		}
 
-		.media-card:hover::after {
+		.linked:hover::after {
 			opacity: 0.08;
 		}
 	}
 
-	.media-card:focus-visible::after,
-	.media-card:active::after {
+	.linked:focus-visible::after,
+	.linked:active::after {
 		opacity: 0.12;
 	}
 

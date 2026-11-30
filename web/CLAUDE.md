@@ -48,6 +48,9 @@ How things are built today. Good starting points, not rules. The Experiments pag
   (`ActiveTrial.svelte`, camera beside names and readings, stacked when narrow) replaces recent trials, and there's no
   device list. Both modes use `ExperimentList.svelte`, shared with the Experiments page. "This device" is a sample,
   `thisDevice` in `mock.ts`.
+- **Trial page:** the photo beside the trial's facts and current measurements (a wide `MediaCard` without a link), an edit
+  dialog for the name and recipe, then the experiment page's graphs (`CompareData.svelte` with `single`). A completed
+  trial shows its length instead of measurements.
 - **Cards:** `TrialCard.svelte` (Home, experiment pages), `DeviceCard.svelte` (Devices) and `ActiveTrial.svelte` share
   `MediaCard.svelte`. Home and device cards show a running trial's day and readings through `LiveConditions.svelte`, so
   a device always matches its trial. Experiment cards, and completed trials, show days, start time and last update
@@ -67,9 +70,14 @@ How things are built today. Good starting points, not rules. The Experiments pag
   - Graphs should look like figures in a paper, not a dashboard: a closed frame, inward ticks with minor ticks, thin
     lines, and a titled axis on each side ("Trial day" or "Date" below). They keep horizontal grid lines and the app's
     font. The x-axis numbers as many days as fit.
+  - In kiosk mode each graph is nearly the screen's height and reaches into the side padding.
   - A chart can hold two measurements, with a y-axis on each side. Color is the trial, solid is the left axis and
     dashed the right, shown after each axis title.
   - `chart-image.ts` saves the charts as one light PNG with a title and trial legend.
+  - Reset zoom, Save and the advanced options button sit above the graphs, so the page ends on them. Save offers
+    "Download graph" and "Download CSV": in a dropdown menu, or in kiosk mode a full-screen dialog. Both download in
+    the browser. In kiosk mode they do nothing yet: they will save to a flash drive, from `save` in
+    `CompareData.svelte`.
   - In Compare data, the selected trial chips show the line colors and serve as the legend. Current and completed
     trials are on separate lines. On wide screens Measurements sits beside them, and the trial chips wrap to make room.
   - Align by, range and layout sit behind the advanced options button, in a row below. Non-default settings are listed
@@ -102,7 +110,8 @@ a tap outside it.
 - Recipes are managed on their own page, not shown on Home.
 
 URLs: `/experiments/:experimentId`, `/experiments/:experimentId/trials/:trialId`, `/devices/:deviceId`,
-`/recipes/new`, `/recipes/:recipeId`. The trial, device and single-recipe pages aren't built, so links to them 404.
+`/recipes/new`, `/recipes/:recipeId`. The device and single-recipe pages aren't built, so links to them 404. So do links
+to trials created in the UI.
 
 ## Code
 

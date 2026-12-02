@@ -61,6 +61,12 @@
 		}
 	});
 
+	// Lets the global rules below reach every part of the page, including the on-screen keyboard
+	$effect(() => {
+		document.body.classList.toggle('kiosk', kiosk);
+		return () => document.body.classList.remove('kiosk');
+	});
+
 	setKiosk({
 		get current() {
 			return kiosk;
@@ -169,6 +175,19 @@
 {/if}
 
 <style>
+	/* A touchscreen has no use for selecting text, and a long press would start it */
+	:global(body.kiosk) {
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
+	}
+
+	:global(body.kiosk input),
+	:global(body.kiosk textarea) {
+		user-select: text;
+		-webkit-user-select: text;
+	}
+
 	.app-shell {
 		display: flex;
 		height: 100dvh;

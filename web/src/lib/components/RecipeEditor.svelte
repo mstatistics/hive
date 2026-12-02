@@ -1,0 +1,279 @@
+<script lang="ts">
+	import {
+		Button,
+		Icon,
+		Menu,
+		MenuItem,
+		TextFieldOutlined,
+		TextFieldOutlinedMultiline
+	} from 'm3-svelte';
+	import iconAdd from '@ktibow/iconset-material-symbols/add';
+	import iconArrowDown from '@ktibow/iconset-material-symbols/arrow-downward';
+	import iconArrowUp from '@ktibow/iconset-material-symbols/arrow-upward';
+	import iconClose from '@ktibow/iconset-material-symbols/close';
+	import { tick } from 'svelte';
+	import SetpointRow from '#lib/components/SetpointRow.svelte';
+	import type { RecipeDraft } from '#lib/recipe-draft.svelte.ts';
+	import {
+		channelTypes,
+		lightKeys,
+		optionalKeys,
+		type ChannelKey,
+		type Phase
+	} from '#lib/recipe.ts';
+
+	// The website's recipe builder: a recipe's details and phases. The page saves it. Its
+	// narrow layout follows the width of the nearest container.
+	let { draft }: { draft: RecipeDraft } = $props();
+
+	// One graph is open at a time
+	let openGraph = $state<string>();
+	// The phase whose "Add setpoint" menu is open
+	let menu = $state<number>();
+
+	async function movePhase(index: number, by: -1 | 1) {
+		const button = document.activeElement as HTMLButtonElement | null;
+		draft.movePhase(index, by);
+		await tick();
+		// Reordering can drop focus. At either end this button is now disabled, so use the other.
+		const next = button?.disabled
+			? button.closest('.phase-actions')?.querySelector<HTMLButtonElement>('button:enabled')
+			: button;
+		next?.focus();
+		next?.scrollIntoView({ block: 'nearest' });
+	}
+
+	function addSetpoint(phase: Phase, key: ChannelKey) {
+		draft.addSetpoint(phase, key);
+		menu = undefined;
+	}
+</script>
+
+<svelte:window
+	onkeydown={(event) => event.key === 'Escape' && (menu = undefined)}
+	onclick={(event) => {
+		if (!(event.target as Element).closest('.add-setpoint')) menu = undefined;
+	}}
+/>
+
+<div class="details">
+	<div class="field"><TextFieldOutlined label="Name" required bind:value={draft.name} /></div>
+	<div class="field"><TextFieldOutlined label="Owner (optional)" bind:value={draft.owner} /></div>
+	<div class="field wide">
+		<TextFieldOutlinedMultiline label="Description (optional)" bind:value={draft.description} />
+	</div>
+</div>
+
+{#each draft.phases as phase, index (phase.id)}
+	<section class="phase" aria-labelledby="phase-{phase.id}">
+		<div class="phase-header">
+			<h2 class="phase-title" id="phase-{phase.id}">Phase {index + 1}</h2>
+			{#if !draft.isLast(index)}
+				<div class="length">
+					<TextFieldOutlined
+						label="Length (days)"
+						inputmode="numeric"
+						error={draft.length(phase) === 0}
+						bind:value={phase.days}
+					/>
+				</div>
+			{/if}
+			<span class="range">{draft.dayRanges[index]}</span>
+			{#if draft.phases.length > 1}
+				<div class="phase-actions">
+					<Button
+						variant="text"
+						iconType="full"
+						title="Move phase up"
+						aria-label="Move phase {index + 1} up"
+						disabled={index === 0}
+						onclick={() => movePhase(index, -1)}
+					>
+						<Icon icon={iconArrowUp} />
+					</Button>
+					<Button
+						variant="text"
+						iconType="full"
+						title="Move phase down"
+						aria-label="Move phase {index + 1} down"
+						disabled={index === draft.phases.length - 1}
+						onclick={() => movePhase(index, 1)}
+					>
+						<Icon icon={iconArrowDown} />
+					</Button>
+					<Button variant="text" onclick={() => draft.removePhase(index)}>Remove phase</Button>
+				</div>
+			{/if}
+		</div>
+
+		{#snippet row(key: ChannelKey)}
+			{@const graph = `${phase.id}:${key}`}
+			<SetpointRow
+				type={channelTypes[key]}
+				bind:channel={() => phase.channels[key]!, (value) => (phase.channels[key] = value)}
+				open={openGraph === graph}
+				ontoggle={() => (openGraph = openGraph === graph ? undefined : graph)}
+				references={lightKeys.includes(key)
+					? lightKeys
+							.filter((other) => other !== key)
+							.map((other) => ({
+								type: channelTypes[other],
+								points: phase.channels[other]!.points
+							}))
+					: undefined}
+			>
+				{#snippet extra()}
+					{#if optionalKeys.includes(key)}
+						<Button
+							variant="text"
+							iconType="full"
+							title="Remove {channelTypes[key].label}"
+							aria-label="Remove {channelTypes[key].label}"
+							onclick={() => draft.removeSetpoint(phase, key)}
+						>
+							<Icon icon={iconClose} />
+						</Button>
+					{/if}
+				{/snippet}
+			</SetpointRow>
+		{/snippet}
+
+		<div class="group">{@render row('temperature')}</div>
+
+		<div class="group">
+			<h3 class="group-title">Light</h3>
+			{#each lightKeys as key (key)}
+				{@render row(key)}
+			{/each}
+		</div>
+
+		{#each optionalKeys as key (key)}
+			{#if phase.channels[key]}
+				<div class="group">{@render row(key)}</div>
+			{/if}
+		{/each}
+
+		{#if optionalKeys.some((key) => !phase.channels[key])}
+			<div class="add-setpoint">
+				<Button
+					variant="text"
+					iconType="left"
+					aria-haspopup="true"
+					aria-expanded={menu === phase.id}
+					onclick={() => (menu = menu === phase.id ? undefined : phase.id)}
+				>
+					<Icon icon={iconAdd} />
+					Add setpoint
+				</Button>
+				{#if menu === phase.id}
+					<div class="menu">
+						<Menu>
+							{#each optionalKeys.filter((key) => !phase.channels[key]) as key (key)}
+								<MenuItem onclick={() => addSetpoint(phase, key)}>
+									{channelTypes[key].label}
+								</MenuItem>
+							{/each}
+						</Menu>
+					</div>
+				{/if}
+			</div>
+		{/if}
+	</section>
+{/each}
+
+<div class="add-phase">
+	<Button variant="tonal" iconType="left" onclick={() => draft.addPhase()}>
+		<Icon icon={iconAdd} />
+		Add phase
+	</Button>
+</div>
+
+<style>
+	.details {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 1rem;
+		margin-bottom: 2rem;
+	}
+
+	.field,
+	.length {
+		display: grid;
+	}
+
+	.field > :global(.m3-container),
+	.length > :global(.m3-container) {
+		min-width: 0;
+	}
+
+	.wide {
+		grid-column: 1 / -1;
+	}
+
+	.phase {
+		padding-block: 1.5rem;
+		border-top: 1px solid var(--m3c-outline-variant);
+	}
+
+	.phase-header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem 1rem;
+	}
+
+	.phase-title {
+		@apply --m3-title-large;
+		margin: 0 0.5rem 0 0;
+	}
+
+	.length {
+		width: 9rem;
+	}
+
+	.range {
+		@apply --m3-body-medium;
+		color: var(--m3c-on-surface-variant);
+	}
+
+	.phase-actions {
+		display: flex;
+		align-items: center;
+		margin-left: auto;
+	}
+
+	.group {
+		margin-top: 1rem;
+	}
+
+	.group-title {
+		@apply --m3-title-medium;
+		margin: 0;
+	}
+
+	.add-setpoint {
+		position: relative;
+		width: fit-content;
+		margin: 0.5rem 0 0 -1rem;
+	}
+
+	.menu {
+		position: absolute;
+		top: 100%;
+		left: 1rem;
+		z-index: 3;
+		display: grid;
+		min-width: 10rem;
+	}
+
+	.add-phase {
+		padding-block: 1rem 2rem;
+		border-top: 1px solid var(--m3c-outline-variant);
+	}
+
+	@container (width < 500px) {
+		.details {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+</style>

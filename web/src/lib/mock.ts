@@ -1,3 +1,6 @@
+import { sampleSetpoints } from './mock-setpoints.ts';
+import type { RecipeSetpoints } from './recipe.ts';
+
 export type TrialStatus = 'active' | 'completed' | 'paused';
 export type DeviceStatus = 'online' | 'offline';
 
@@ -19,6 +22,8 @@ export interface Trial {
 	anchor?: { phase: number; day: number };
 	// Days added to a phase (or taken away), for this trial only, by phase
 	extraDays?: Record<number, number>;
+	// Recipes it ran on before its current one
+	pastRecipes?: string[];
 	// Changes made while it ran, with UTC timestamps
 	history?: { at: string; label: string }[];
 }
@@ -39,9 +44,10 @@ export interface Recipe {
 	description: string;
 	// Free text, the same as an experiment's owner
 	owner?: string;
-	// Days in each phase but the last, which lasts until the trial is ended. The rest of
-	// the schedule isn't modelled here yet.
+	// Days in each phase but the last, which lasts until the trial is ended
 	phaseLengths: number[];
+	// Each phase's setpoint curves, one entry per phase
+	setpoints: RecipeSetpoints[];
 }
 
 export interface Device {
@@ -66,47 +72,54 @@ export const recipes: Recipe[] = [
 		name: 'Mediterranean Herbs v2',
 		description: 'Warmer days and a longer photoperiod for basil and oregano.',
 		owner: 'Alex Rivera',
-		phaseLengths: [14, 21]
+		phaseLengths: [14, 21],
+		setpoints: sampleSetpoints.r1
 	},
 	{
 		id: 'r2',
 		name: 'Mediterranean Herbs v1',
 		description: 'The first herb schedule, with a fixed light period.',
 		owner: 'Alex Rivera',
-		phaseLengths: [14, 21]
+		phaseLengths: [14, 21],
+		setpoints: sampleSetpoints.r2
 	},
 	{
 		id: 'r3',
 		name: 'High-Yield Tomato',
 		description: 'CO₂ enrichment during flowering and fruit set.',
 		owner: 'Group 6',
-		phaseLengths: [14, 21, 25]
+		phaseLengths: [14, 21, 25],
+		setpoints: sampleSetpoints.r3
 	},
 	{
 		id: 'r4',
 		name: 'Leafy Green Standard',
 		description: 'Cool, steady conditions for lettuce and spinach.',
 		owner: 'Period 4 Group 5',
-		phaseLengths: [14]
+		phaseLengths: [14],
+		setpoints: sampleSetpoints.r4
 	},
 	{
 		id: 'r5',
 		name: 'Baby Greens Accelerated',
 		description: 'Short cycle with high light intensity.',
-		phaseLengths: [10]
+		phaseLengths: [10],
+		setpoints: sampleSetpoints.r5
 	},
 	{
 		id: 'r6',
 		name: 'Fast Track Microgreens',
 		description: 'A dark germination stage, then blue-heavy light.',
 		owner: 'Period 2 Group 1',
-		phaseLengths: [4]
+		phaseLengths: [4],
+		setpoints: sampleSetpoints.r6
 	},
 	{
 		id: 'r7',
 		name: 'Deficit Irrigation v1',
 		description: 'Reduced watering after establishment.',
-		phaseLengths: [10, 15]
+		phaseLengths: [10, 15],
+		setpoints: sampleSetpoints.r7
 	}
 ];
 

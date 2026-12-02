@@ -60,8 +60,13 @@ How the website (desktop and phone) is built today. Good starting points, not ru
   UTC timestamp (`startedAt`), and its UTC date is day 0 (`dayZero` in `trials.ts`). The migrations have no trials yet.
 - **Recipe phases:** every phase but the last has a length in days. The last lasts until the trial is ended. Where a
   trial is in its recipe comes from `recipe-schedule.ts`.
-- **Recipe builder:** a draft at `/recipes/new` (model in `src/lib/recipe.ts`). The database schema can't hold its
-  curves yet, so saving only lists the recipe's summary until a reload.
+- **Recipe builder:** `RecipeEditor.svelte`, on `/recipes/new` and each recipe's page (model in `src/lib/recipe.ts`,
+  draft in `recipe-draft.svelte.ts`). The database schema can't hold its curves yet, so saving keeps the recipe in the
+  sample data until a reload. Names must be unique, as sample trials refer to their recipe by name.
+- **Recipe page:** Usage history above the builder's fields: every trial that runs the recipe or changed away from it
+  (`recipe-usage.ts`). A save bar with Discard and Save changes shows only with unsaved changes, naming any running
+  trials, and `leave-guard.svelte.ts` asks before leaving them. New trial picks the experiment, name and device, and
+  uses the saved recipe. Saving also applies to trials already running the recipe; that isn't a design decision yet.
   - A phase starts with temperature and four light channels (white, blue, red, far red). Fan can be added; pH is
     planned. Phases are numbered by position and can be reordered.
   - Blank or 0 means off. A temperature can't ramp to or from off, so only a lone temperature point can be 0.
@@ -102,7 +107,8 @@ outside it. The touchscreen has its own rail (see below).
 
 URLs: `/experiments/:experimentId`, `/experiments/:experimentId/trials/:trialId`, `/devices/:deviceId`,
 `/recipes/new`, `/recipes/:recipeId`, and on the touchscreen `/settings` and a `/graph` page under an experiment or trial.
-The device and single-recipe pages aren't built, so links to them 404. So do links to trials created in the UI.
+The device page isn't built, so links to it 404. Trials and recipes created in the UI exist only until a reload, so
+loading their URLs directly 404s.
 
 ## Touchscreen (kiosk mode)
 
@@ -131,8 +137,8 @@ mode.** The Design rules above still apply.
   kiosk mode, without setting the cookie.
 - **Separate views, shared logic.** Each page branches once on `getKiosk` to a view in `src/lib/touch/`. Don't add kiosk
   conditions inside website components. Data and rules both need go in `src/lib`: `experiments.ts`, `conditions.ts`,
-  `compare.svelte.ts`, `trial-form.svelte.ts`, `lifecycle.svelte.ts`, `recipe-schedule.ts`, `recipe-draft.svelte.ts` and
-  `recipe.ts`.
+  `compare.svelte.ts`, `trial-form.svelte.ts`, `lifecycle.svelte.ts`, `recipe-schedule.ts`, `recipe-draft.svelte.ts`,
+  `recipe-usage.ts`, `leave-guard.svelte.ts` and `recipe.ts`.
 - Changes to what the device is doing go through `lifecycle.svelte.ts`. They edit the sample data until a reload, and
   note each change in the trial's history. Pages redraw their touch view when `changes.count` goes up.
 - **A new or changed screen usually needs both views.**
@@ -161,7 +167,8 @@ mode.** The Design rules above still apply.
   - Change recipe: the same trial carries on, from a chosen phase of the new recipe.
   - Change phase: move to a phase today, or set how many days the current one lasts in this trial.
   - End trial: asks whether to keep conditions (preselected) or turn everything off.
-- **Experiments and recipes:** paged rows. Uploading a recipe is left out until flash drive support exists.
+- **Experiments and recipes:** paged rows. A recipe's row has its name over its description, with the owner beside them.
+  Uploading a recipe is left out until flash drive support exists.
 - **Experiment:** paged trials with Graph and New trial under them. Details, in the header, is one screen for both reading
   and editing the name, owner and description.
 - **Trial:** camera, facts and large readings, with Edit, Change (while running) and Graph. Edit renames a running trial;
@@ -175,6 +182,9 @@ mode.** The Design rules above still apply.
   - With one trial, its history is marked on the graph. Changes made at the same moment share a marker.
   - Graph options (full screen) holds alignment, range, trials, "Download graph" and "Download CSV". There's no layout
     option. The downloads do nothing yet: they will write to a flash drive, from `saveToDrive` in `compare.svelte.ts`.
+- **Recipe:** the New recipe steps, opening on its phases, with Details, History, Add phase and Start trial under them.
+  Unsaved changes put Discard and Save in the header and disable Start trial. Start trial opens Start next trial with
+  the recipe filled in and the experiment left to pick, which suggests a name. History pages this device's trials.
 - **New recipe:** steps for details, phases, one phase, its light channels, one setpoint and its curve, all on one route
   so the draft lasts.
   - A recipe needs a name before moving on to its phases.

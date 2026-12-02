@@ -53,6 +53,7 @@ export function startTrial(
 
 // The trial carries on with another recipe, starting today at the chosen phase
 export function changeRecipe(trial: Trial, recipeName: string, phase: number) {
+	trial.pastRecipes = [...(trial.pastRecipes ?? []), trial.recipeName];
 	trial.recipeName = recipeName;
 	trial.anchor = { phase, day: Math.max(0, trialDay(trial)) };
 	trial.extraDays = undefined;
@@ -80,6 +81,15 @@ export function editTrial(trial: Trial, name: string, recipeName = trial.recipeN
 	trial.name = name;
 	trial.recipeName = recipeName;
 	changes.count++;
+}
+
+// A name for an experiment's next trial, following on from its latest, or blank for its
+// first
+export function suggestedName(all: Trial[], experimentId: string): string {
+	const latest = all
+		.filter((trial) => trial.experimentId === experimentId)
+		.sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
+	return latest ? nextName(latest.name) : '';
 }
 
 // "Basil Batch 7" is followed by "Basil Batch 8"

@@ -15,12 +15,8 @@
 	import FormDialog from '#lib/components/FormDialog.svelte';
 	import TrialCard from '#lib/components/TrialCard.svelte';
 	import { getKiosk } from '#lib/kiosk.ts';
-	import {
-		recipes,
-		trials,
-		type Experiment,
-		type Trial
-	} from '#lib/mock.ts';
+	import { changes, startTrial } from '#lib/lifecycle.svelte.ts';
+	import { recipes, trials, type Experiment } from '#lib/mock.ts';
 	import TouchExperiment from '#lib/touch/TouchExperiment.svelte';
 	import { NewTrialForm, deviceOptions as optionsFor } from '#lib/trial-form.svelte.ts';
 	import { isCurrent } from '#lib/trials.ts';
@@ -35,9 +31,11 @@
 	// Keeps each dropdown menu as wide as its field
 	const menuWidth = 'anchor-size(width)';
 
-	// Trials created here are only kept until the page is left
-	let created = $state<Trial[]>([]);
-	const allTrials = $derived([...trials, ...created]);
+	const allTrials = $derived.by(() => {
+		// Starting a trial changes the sample data, which isn't reactive by itself
+		void changes.count;
+		return [...trials];
+	});
 
 	const own = $derived(
 		allTrials
@@ -81,7 +79,7 @@
 	const freeDevices = $derived(deviceOptions.filter((option) => !option.disabled).length);
 
 	function createTrial() {
-		created.push(form.build(experiment, `new-${created.length + 1}`));
+		startTrial(form, experiment);
 	}
 </script>
 

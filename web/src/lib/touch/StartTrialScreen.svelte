@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { nextName, startTrial, trialDay } from '#lib/lifecycle.svelte.ts';
+	import { nextName, startTrial, suggestedName, trialDay } from '#lib/lifecycle.svelte.ts';
 	import { recipes, thisDevice, trials, type Trial } from '#lib/mock.ts';
-	import { experimentsInScope } from '#lib/scope.ts';
+	import { experimentsInScope, trialsInScope } from '#lib/scope.ts';
 	import { NewTrialForm, runningOn } from '#lib/trial-form.svelte.ts';
 	import ChoicePicker from './ChoicePicker.svelte';
 	import FullScreen from './FullScreen.svelte';
@@ -14,12 +14,15 @@
 	let {
 		open = $bindable(false),
 		experimentId,
+		recipeName,
 		previous,
 		onstarted
 	}: {
 		open?: boolean;
 		// The experiment it's being added to, if that's already known
 		experimentId?: string;
+		// The recipe it's for, if it's started from one. The experiment is then picked here.
+		recipeName?: string;
 		// What to fill in from when nothing is running
 		previous?: Trial;
 		onstarted?: (trial: Trial) => void;
@@ -27,6 +30,8 @@
 
 	const form = new NewTrialForm();
 	let chosenExperiment = $state('');
+	// The name filled in for a picked experiment, which a typed one replaces
+	let suggested = '';
 	// Read when the screen opens, as starting changes what's running
 	let running = $state.raw<Trial>();
 	const experiments = experimentsInScope(true);
@@ -37,9 +42,15 @@
 			running = runningOn(trials, thisDevice.id);
 			const source = running ?? previous;
 			form.reset(thisDevice.id);
+			suggested = '';
+			if (recipeName !== undefined) {
+				form.recipe = recipeName;
+				chosenExperiment = '';
+				return;
+			}
 			chosenExperiment = experimentId ?? source?.experimentId ?? '';
 			if (source && source.experimentId === chosenExperiment) {
-				form.name = nextName(source.name);
+				form.name = suggested = nextName(source.name);
 				form.recipe = source.recipeName;
 			}
 		});
@@ -48,6 +59,13 @@
 	const experiment = $derived(experiments.find((item) => item.id === chosenExperiment));
 	// The running trial doesn't block this one, as starting ends it
 	const others = () => trials.filter((trial) => trial !== running);
+
+	function chooseExperiment(id: string) {
+		chosenExperiment = id;
+		if (form.name === suggested) {
+			form.name = suggested = suggestedName(trialsInScope(trials, true), id);
+		}
+	}
 
 	let pickExperiment = $state(false);
 	let pickRecipe = $state(false);
@@ -83,7 +101,7 @@
 	bind:open={pickExperiment}
 	title="Experiment"
 	options={experiments.map((item) => ({ value: item.id, label: item.name }))}
-	bind:value={chosenExperiment}
+	bind:value={() => chosenExperiment, chooseExperiment}
 />
 <ChoicePicker
 	bind:open={pickRecipe}

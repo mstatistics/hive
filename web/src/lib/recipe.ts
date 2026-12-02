@@ -74,6 +74,9 @@ export const setpointGroups: SetpointGroup[] = [
 	{ key: 'fan' }
 ];
 
+// A saved phase's setpoints: each one's curve over the day, empty for off
+export type RecipeSetpoints = Partial<Record<ChannelKey, Point[]>>;
+
 export interface Phase {
 	id: number;
 	// Text from the length field

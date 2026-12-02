@@ -3,9 +3,17 @@
 	import iconDelete from '@ktibow/iconset-material-symbols/delete';
 	import iconEarlier from '@ktibow/iconset-material-symbols/arrow-upward';
 	import iconLater from '@ktibow/iconset-material-symbols/arrow-downward';
+	import iconEdit from '@ktibow/iconset-material-symbols/edit';
+	import iconHistory from '@ktibow/iconset-material-symbols/history';
+	import iconStart from '@ktibow/iconset-material-symbols/play-arrow';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { guardUnsaved } from '#lib/leave-guard.svelte.ts';
+	import { changes } from '#lib/lifecycle.svelte.ts';
+	import type { Recipe } from '#lib/mock.ts';
 	import { RecipeDraft } from '#lib/recipe-draft.svelte.ts';
+		import { formatDate } from '#lib/trials.ts';
+	import { recipeUses, runningUses, useStatus } from '#lib/recipe-usage.ts';
 	import {
 		channelTypes,
 		curveSummary,
@@ -18,19 +26,51 @@
 		type Phase,
 		type SetpointGroup
 	} from '#lib/recipe.ts';
+	import FullScreen from './FullScreen.svelte';
 	import PagedList from './PagedList.svelte';
 	import Screen from './Screen.svelte';
 	import TouchButton from './TouchButton.svelte';
 	import TouchCurve from './TouchCurve.svelte';
 	import TouchField from './TouchField.svelte';
 	import SetpointLine from './SetpointLine.svelte';
+	import StartTrialScreen from './StartTrialScreen.svelte';
+	import TouchTextBox from './TouchTextBox.svelte';
 
 	// The recipe builder as a series of screens: details, phases, one phase, a group of its
 	// setpoints, one setpoint, and its curve. The draft lasts while moving between them.
-	const draft = new RecipeDraft();
+	// A saved recipe opens on its phases, which also lead to its usage history and start
+	// trials of it.
+	let { recipe }: { recipe?: Recipe } = $props();
 
-	type Step = 'details' | 'phases' | 'phase' | 'group' | 'setpoint' | 'curve';
-	let step = $state<Step>('details');
+	// The route draws this again for another recipe
+	// svelte-ignore state_referenced_locally
+	const saved = recipe;
+	const draft = new RecipeDraft(saved);
+	const leaving = guardUnsaved(() => saved !== undefined && draft.dirty);
+
+	type Step = 'details' | 'phases' | 'phase' | 'group' | 'setpoint' | 'curve' | 'history';
+	let step = $state<Step>(saved ? 'phases' : 'details');
+	let starting = $state(false);
+	let historyPage = $state(0);
+	// The saved name, which follows each save
+	let title = $state(saved?.name ?? '');
+
+	const unsaved = $derived(saved !== undefined && draft.dirty);
+	// This device's trials only
+	const uses = $derived.by(() => {
+		void changes.count;
+		void title;
+		return saved ? recipeUses(saved, true) : [];
+	});
+	const running = $derived.by(() => {
+		void changes.count;
+		void title;
+		return saved ? runningUses(saved, true) : [];
+	});
+	// A line above the buttons, only when there's something to say
+	const note = $derived(
+		unsaved && running.length > 0 ? `Running now: ${running[0].name}` : ''
+	);
 	// By ID, which stays the same when phases are reordered
 	let phaseId = $state<number>();
 	let key = $state<ChannelKey>('temperature');
@@ -116,32 +156,68 @@
 	);
 
 	function save() {
-		draft.save();
-		goto(resolve('/recipes'));
+		const recipeId = draft.save();
+		if (!saved) {
+			goto(resolve('/recipes/[recipeId]', { recipeId }));
+			return;
+		}
+		title = saved.name;
+		changes.count++;
 	}
 </script>
 
-{#if step === 'details'}
+{#if step === 'details' && !saved}
 	<Screen title="New recipe" back="/recipes" backLabel="Cancel and go to Recipes">
 		{#snippet actions()}
 			<TouchButton variant="filled" disabled={!named} onclick={() => (step = 'phases')}>
 				Next: phases
 			</TouchButton>
 		{/snippet}
-		<TouchField label="Name" bind:value={draft.name} />
-		<TouchField label="Owner (optional)" bind:value={draft.owner} />
-		<TouchField label="Description (optional)" bind:value={draft.description} />
+		{@render details()}
+	</Screen>
+{:else if step === 'details'}
+	<Screen title="Recipe details" onback={() => (step = 'phases')} backLabel="Back to the recipe">
+		{@render details()}
+	</Screen>
+{:else if step === 'history'}
+	<Screen title="Usage history" onback={() => (step = 'phases')} backLabel="Back to the recipe">
+		<PagedList
+			items={uses}
+			rows={4}
+			href={(trial) => `/experiments/${trial.experimentId}/trials/${trial.id}`}
+			empty="No trials have used this recipe"
+			bind:page={historyPage}
+		>
+			{#snippet item(trial)}
+				{@const state = useStatus(trial, saved!)}
+				<span class="lines">
+					<span class="main">{trial.name}</span>
+					<span class="sub" class:attention={state.attention}>{state.text}</span>
+					<span class="sub">{trial.experimentName}, started {formatDate(trial.startedAt)}</span>
+				</span>
+			{/snippet}
+		</PagedList>
 	</Screen>
 {:else if step === 'phases'}
-	<Screen title="Phases" onback={() => (step = 'details')} backLabel="Back to details">
+	<Screen
+		title={saved ? title : 'Phases'}
+		back={saved ? '/recipes' : undefined}
+		onback={saved ? undefined : () => (step = 'details')}
+		backLabel={saved ? 'Back to Recipes' : 'Back to details'}
+	>
 		{#snippet actions()}
-			<TouchButton variant="filled" disabled={draft.problem !== ''} onclick={save}>
-				Save recipe
-			</TouchButton>
+			{#if unsaved}
+				<TouchButton onclick={() => draft.discard()}>Discard</TouchButton>
+			{/if}
+			{#if !saved || unsaved}
+				<TouchButton variant="filled" disabled={draft.problem !== ''} onclick={save}>
+					{saved ? 'Save' : 'Save recipe'}
+				</TouchButton>
+			{/if}
 		{/snippet}
 		<PagedList
 			items={draft.phases}
-			rows={4}
+			rows={saved ? 3 : 4}
 			onselect={openPhase}
 			empty="No phases yet"
 			bind:page={phasePage}
@@ -168,10 +244,30 @@
 		{#if draft.phases.length === 0}
 			<div class="spacer"></div>
 		{/if}
-		<div class="footer">
-			<span class="problem" aria-live="polite">{draft.problem}</span>
-			<TouchButton icon={iconAdd} onclick={addPhase}>Add phase</TouchButton>
-		</div>
+		{#if saved}
+			{#if draft.problem || note}
+				<p class="problem" aria-live="polite">{draft.problem || note}</p>
+			{/if}
+			<div class="bar">
+				<TouchButton icon={iconEdit} onclick={() => (step = 'details')}>Details</TouchButton>
+				<TouchButton icon={iconHistory} onclick={() => (step = 'history')}>History</TouchButton>
+				<TouchButton icon={iconAdd} onclick={addPhase}>Add phase</TouchButton>
+				<!-- A trial runs the saved recipe -->
+				<TouchButton
+					variant="filled"
+					icon={iconStart}
+					disabled={unsaved}
+					onclick={() => (starting = true)}
+				>
+					Start trial
+				</TouchButton>
+			</div>
+		{:else}
+			<div class="footer">
+				<span class="problem" aria-live="polite">{draft.problem}</span>
+				<TouchButton icon={iconAdd} onclick={addPhase}>Add phase</TouchButton>
+			</div>
+		{/if}
 	</Screen>
 {:else if phase && step === 'phase'}
 	<Screen title="Phase {index + 1}" onback={() => (step = 'phases')} backLabel="Back to phases">
@@ -257,6 +353,30 @@
 	</Screen>
 {/if}
 
+{#if saved}
+	<StartTrialScreen
+		bind:open={starting}
+		recipeName={saved.name}
+		onstarted={() => goto(resolve('/'))}
+	/>
+{/if}
+
+<FullScreen
+	bind:open={() => leaving.asking, (open) => !open && leaving.stay()}
+	title="Discard changes?"
+	cancelLabel="Keep editing"
+	confirmLabel="Discard"
+	onconfirm={() => leaving.discard()}
+>
+	<p class="question">Your changes to {title} aren't saved.</p>
+</FullScreen>
+
+{#snippet details()}
+	<TouchField label="Name" bind:value={draft.name} />
+	<TouchField label="Owner (optional)" bind:value={draft.owner} />
+	<TouchTextBox label="Description (optional)" bind:value={draft.description} />
+{/snippet}
+
 {#snippet setpointLine(member: ChannelKey)}
 	<SetpointLine
 		type={channelTypes[member]}
@@ -291,6 +411,36 @@
 		@apply --m3-title-medium;
 		flex: 1;
 		color: var(--m3c-on-surface-variant);
+	}
+
+	p.problem {
+		flex: none;
+		margin: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.bar {
+		display: grid;
+		flex-shrink: 0;
+		grid-auto-columns: minmax(0, 1fr);
+		grid-auto-flow: column;
+		grid-auto-rows: 4.5rem;
+		gap: 0.5rem;
+	}
+
+	.bar :global(.touch-button) {
+		min-width: 0;
+		padding-inline: 0.25rem;
+	}
+
+	.question {
+		@apply --m3-title-large;
+		margin: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.length {
